@@ -4,7 +4,7 @@ Un jeu de boxe dans le navigateur. Une caméra te filme, le jeu lit tes gestes e
 
 ## Jouer sur la télé
 
-1. Branche le PC à la télé en HDMI et ouvre l'adresse du jeu dans Chrome ou Edge.
+1. Branche le PC à la télé en HDMI et ouvre https://nightf69.github.io/boxe/ dans Chrome ou Edge.
 2. Choisis la caméra du PC, ou le téléphone : dans ce cas, scanne le code affiché à l'écran.
 3. Place-toi à deux ou trois mètres de la caméra, visible de la tête aux hanches, avec une lumière devant toi.
 4. Suis l'échauffement. Lève les deux bras pour le passer.
