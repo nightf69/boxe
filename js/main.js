@@ -1,0 +1,137 @@
+// Chef d'orchestre : chargement, menus, entrées (caméra, téléphone, clavier), boucle de jeu, affichage.
+import * as THREE from 'three';
+import { Arena, QUALITY } from './scene.js';
+import { loadFighter } from './fighter.js';
+import { Boxer } from './anim.js';
+import { Combat, REGLES } from './combat.js';
+import { Cadre } from './cadre.js';
+import { Son } from './son.js';
+import { Detect } from './detect.js';
+import { Reseau } from './reseau.js';
+import { Camera, dessiner } from './pose.js';
+import { Hote } from './lien.js';
+import { Echauffement } from './echauffement.js';
+
+const $ = id => document.getElementById(id), corps = document.body, params = new URLSearchParams(location.search), clamp = THREE.MathUtils.clamp;
+const memo = { lire: k => { try { return localStorage.getItem('boxe-' + k); } catch { return null; } }, ecrire: (k, v) => { try { localStorage.setItem('boxe-' + k, v); } catch { } } };
+const son = new Son(); let A, P, R, C, K, mode = 'clavier', ecranAvant = 'titre', D, cam, hote, ech, points = null, enPause = false, verrou = null, dernierPoint = 0;
+
+const ecran = n => { if (corps.dataset.ecran === n) return; ecranAvant = corps.dataset.ecran; corps.dataset.ecran = n; const f = document.querySelector(`#${n} button.grand, #${n} button`); if (f && n !== 'calibrage') f.focus({ preventScroll: true }); };
+const relancer = (el, cl = 'va') => { el.classList.remove(cl); void el.offsetWidth; el.classList.add(cl); };
+
+// ------------------------------------------------------------------ chargement
+async function charger() {
+  if (!document.createElement('canvas').getContext('webgl2')) { $('ch-texte').textContent = 'Ce navigateur ne sait pas afficher de 3D (WebGL 2). Essaie avec une version récente de Chrome, Edge ou Firefox.'; return; }
+  let n = 0; const total = 22, pas = t => { n++; $('ch-barre').style.transform = `scaleX(${Math.min(1, n / total)})`; if (t) $('ch-texte').textContent = t; };
+  try {
+    await Promise.all([document.fonts.load('900 40px "Big Shoulders Display"'), document.fonts.load('700 40px "Big Shoulders Display"')]).catch(() => { });
+    const nom = params.get('qualite') || memo.lire('qualite') || (/Mobi|Android/.test(navigator.userAgent) ? 'basse' : 'haute'), Q = { ...(QUALITY[nom] || QUALITY.moyenne) }; qualite = QUALITY[nom] ? nom : 'moyenne'; A = new Arena($('scene'), Q); A.resize(innerWidth, innerHeight); pas('Installation du public'); await A.buildCrowd(); pas('Chargement des boxeurs');
+    const [pf, rf, reseau] = await Promise.all([loadFighter('player', { onStep: () => pas() }), loadFighter('rival', { onStep: () => pas() }), Reseau.charger('modeles/coups.json')]); A.scene.add(pf.group, rf.group); P = new Boxer(pf, { player: true }); R = new Boxer(rf); P.opp = R; R.opp = P;
+    C = new Combat(A, P, R, { son, ecran: evenement }); K = new Cadre(A.camera, C); C.d = C.dT = 1.75; K.aller('titre', true); D = new Detect(geste, reseau); D.lead = P.lead; pas('Mise en lumière'); for (let i = 0; i < 4; i++) tour(1 / 60); A.renderer.compile(A.scene, A.camera); A.render(1 / 60); pas(); await new Promise(r => setTimeout(r, 60)); ecran('titre'); requestAnimationFrame(boucle);
+  } catch (e) { console.error(e); $('ch-texte').textContent = 'Le chargement a échoué (' + (e.message || e) + '). Recharge la page.'; }
+}
+
+// ------------------------------------------------------------------ boucle
+let t0 = 0, moy = 16, images = 0, qualite = 'moyenne', dernierReglage = 0;
+function tour(dt) {
+  if (!enPause) { const g = C.update(dt); P.update(g); R.update(g); A.update(dt); son.ambiance(A.excite); } K.update(dt);
+}
+function boucle(t) {
+  requestAnimationFrame(boucle); const brut = (t - t0) / 1000; t0 = t; if (brut > .5 || brut <= 0) return; const dt = Math.min(brut, .05); entrees(dt); tour(dt); A.render(dt); if (/jeu|repos/.test(corps.dataset.ecran)) jauges(); vues(t); adapter(brut * 1000, t);
+}
+/** Baisse la définition, puis les effets, si l'ordinateur ne suit pas. */
+function adapter(ms, t) {
+  moy += (Math.min(ms, 120) - moy) * .04; images++; if (images < 90 || t - dernierReglage < 1800) return; const f = A.scaleF || 1;
+  if (mode === 'pc' && cam?.actif && cam.ips > 0 && cam.ips < 16 && f > .6 && t - dernierReglage > 3000) { A.scaleF = Math.max(.6, f * .85); A.bute = true; A.resize(innerWidth, innerHeight); dernierReglage = t; return; } // la lecture du corps passe avant l'image
+  if (moy > 21 && f > .55) { A.scaleF = Math.max(.55, f * .86); A.resize(innerWidth, innerHeight); dernierReglage = t; moy = 16; } else if (moy < 17.4 && f < 1 && !A.bute) { A.scaleF = Math.min(1, f * 1.08); A.bute = A.scaleF >= 1; A.resize(innerWidth, innerHeight); dernierReglage = t + 4000; }
+  else if (moy > 30 && f <= .56 && qualite !== 'basse') { const suite = qualite === 'haute' ? 'moyenne' : 'basse'; if (memo.lire('qualite') !== suite) { memo.ecrire('qualite', suite); alerte('Graphismes réduits au prochain lancement : ton PC peine.'); } dernierReglage = t + 60000; }
+}
+const jv = $('vie-j'), av = $('vie-a'), jv2 = jv.previousElementSibling, av2 = av.previousElementSibling, js = $('sou-j'), as = $('sou-a'), ht = $('h-temps'), X = v => `scaleX(${clamp(v, 0, 1).toFixed(3)})`;
+function jauges() { const j = C.j, a = C.a; jv.style.transform = X(j.vie / j.max); av.style.transform = X(a.vie / a.max); jv2.style.transform = jv.style.transform; av2.style.transform = av.style.transform; js.style.transform = X(j.souffle / 100); as.style.transform = X(a.souffle / 100); const s = Math.ceil(C.temps ?? REGLES.duree), x = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (ht.textContent !== x) { ht.textContent = x; ht.parentNode.classList.toggle('presse', s <= 10); } }
+
+// ------------------------------------------------------------------ entrées
+const touches = {}; let slipX = 0, slipY = 0;
+function entrees() {
+  const E = C.entree; if (mode === 'clavier') { E.filme = false; E.garde = touches.Space ? 1 : 0; E.x = (touches.ArrowLeft ? 1 : 0) - (touches.ArrowRight ? 1 : 0); E.bas = touches.ArrowDown ? 1 : 0; P.track = null; return; }
+  const vu = performance.now() - dernierPoint < 600 && D.track.ok; E.filme = vu; E.garde = vu ? D.garde : 0; E.x = vu ? D.x : 0; E.bas = vu ? D.bas : 0; P.track = vu ? D.track : null;
+  if (corps.dataset.ecran === 'jeu') { const m = performance.now() - dernierPoint > 1500 ? (mode === 'telephone' ? 'Le téléphone n’envoie plus rien' : 'La caméra ne répond plus') : !D.track.ok ? 'Je ne te vois plus' : D.cadre === 'pres' ? 'Recule un peu' : D.cadre === 'tete' ? 'Ta tête sort de l’image' : ''; if (m !== al) { al = m; $('h-alerte').textContent = m; } }
+}
+let al = '', alT = 0; function alerte(m, d = 5000) { $('h-alerte').textContent = al = m; clearTimeout(alT); alT = setTimeout(() => { $('h-alerte').textContent = al = ''; }, d); }
+function lirePoints(d) { points = d; dernierPoint = performance.now(); D.lire(d.wl, d.lm, d.asp, d.t); if (corps.dataset.ecran === 'calibrage') ech?.suivre(D); }
+function geste(e, d) {
+  if (e === 'coup') { if (corps.dataset.ecran === 'calibrage') { ech?.coup(d); C.P.punch(d.side, d.type, d.zone, { quick: true }); } else if (!enPause) C.frapper(d.side, d.type, d.zone, d.force, true); }
+  if (e === 'bras') { const s = corps.dataset.ecran; if (s === 'fin' && C.t > 2.5) rejouer(); else if (s === 'calibrage' && ech?.passable) commencer(); else if (s === 'pause') pause(false); }
+}
+const COUPS = { KeyF: ['L', 0], KeyJ: ['R', 0], KeyD: ['L', 'crochet'], KeyK: ['R', 'crochet'], KeyC: ['L', 'uppercut'], KeyN: ['R', 'uppercut'] };
+addEventListener('keydown', e => {
+  if (e.repeat) { if (touches[e.code]) e.preventDefault(); return; } const s = corps.dataset.ecran; if (e.code === 'Escape') { if (s === 'jeu' || s === 'repos') pause(true); else if (s === 'pause') pause(false); else if (['regles', 'telephone', 'calibrage'].includes(s)) accueil(); return; }
+  if (s !== 'jeu' || mode !== 'clavier') return; touches[e.code] = true; const c = COUPS[e.code]; if (c) { const type = c[1] || (c[0] === P.lead ? 'jab' : 'direct'); C.frapper(c[0], type, e.shiftKey ? 'corps' : 'tete', 1, false); } if (c || /Arrow|Space/.test(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => { touches[e.code] = false; }); addEventListener('blur', () => { for (const k in touches) touches[k] = false; });
+let souris = 0; addEventListener('pointermove', () => { corps.classList.add('souris'); clearTimeout(souris); souris = setTimeout(() => corps.classList.remove('souris'), 2200); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && corps.dataset.ecran === 'jeu') pause(true); });
+
+// ------------------------------------------------------------------ vignettes caméra
+const pip = $('pip'), pipX = pip.getContext('2d'), cal = $('cal-vue'), calX = cal.getContext('2d'); let vT = 0;
+function vues(t) { if (t - vT < 32) return; vT = t; const s = corps.dataset.ecran, v = mode === 'pc' ? $('video') : null; if (mode === 'clavier') return; const vieux = performance.now() - dernierPoint > 700; if (s === 'calibrage') { dessiner(calX, cal.width, cal.height, v, vieux ? null : points); $('cal-info').textContent = mode === 'pc' ? (cam?.ips ? `${Math.round(cam.ips)} lectures par seconde${cam.ips < 14 ? '. C’est peu : ferme les autres onglets, ou passe par le téléphone.' : ''}` : 'Démarrage de la lecture du corps') : 'Points reçus du téléphone'; } else if (s === 'jeu') dessiner(pipX, pip.width, pip.height, v, vieux ? null : points); }
+
+// ------------------------------------------------------------------ évènements du combat
+const mot = $('mot'), grand = $('grand'), dire = (t, d = 1.5, s = '') => { grand.textContent = t; if (s) { const x = document.createElement('small'); x.textContent = s; grand.append(x); } grand.style.setProperty('--d', d + 's'); relancer(grand); };
+function evenement(e, d) {
+  switch (e) {
+    case 'presentation': K.aller('presentation', true); ecran('jeu'); dire('Prêt ?', 2.8, `Adversaire ${d.niveau.toLowerCase()}`); $('h-round').textContent = 'Round 1'; $('effort').classList.remove('va'); A.screen('BOXE', ''); break;
+    case 'round': K.aller('jeu'); ecran('jeu'); $('h-round').textContent = 'Round ' + d.n; A.screen('ROUND ' + d.n, ''); dire('Boxe !', 1.1); break;
+    case 'texte': mot.textContent = d.t; mot.className = d.c; relancer(mot); break;
+    case 'chute': $('effort').classList.toggle('va', d.joueur && C.j.chutes < 3); $('effort').querySelector('i').style.transform = 'scaleX(0)'; K.aller(d.joueur ? 'joueurSol' : 'profil', !d.joueur); if (!d.joueur) setTimeout(() => { if (C.mode === 'compte') K.aller('sol', true); }, 1500); break;
+    case 'compte': dire(String(d.s), .95); A.screen(String(d.s), ''); break;
+    case 'effort': $('effort').querySelector('i').style.transform = X(d.n / d.but); son.valider(); break;
+    case 'releve': $('effort').classList.remove('va'); setTimeout(() => { if (C.mode === 'reprise') K.aller('jeu'); }, 1500); break;
+    case 'reprise': K.aller('jeu'); A.screen('ROUND ' + C.round, ''); dire('Boxe !', .9); break;
+    case 'repos': K.aller('repos'); $('r-titre').textContent = 'Fin du round ' + d.n; stats($('r-stats'), d.j, d.a); $('r-s').textContent = REGLES.repos; ecran('repos'); A.screen('ROUND ' + d.n, 'TERMINÉ'); break;
+    case 'attente': $('r-s').textContent = d.s; if (d.s === 1) K.aller('jeu'); break;
+    case 'decision': K.aller('repos'); dire('Décision', 3.4, 'Les juges comptent les points'); A.screen('DÉCISION', ''); break;
+    case 'fin': $('effort').classList.remove('va'); resultat(d); break;
+  }
+}
+function stats(el, j, a) { el.replaceChildren(); const c = (t, k = '') => { const s = document.createElement('span'); s.textContent = t; s.className = k; el.append(s); }; c('', 't'); c('Toi', 't n'); c('Lui', 't n'); for (const [n, k] of [['Coups lancés', 'lances'], ['Coups touchés', 'touches'], ['Coups parés', 'bloques'], ['Coups évités', 'evites'], ['Chutes', 'chutes']]) { c(n); c(j[k], 'n'); c(a[k], 'n'); } }
+function resultat(d) {
+  K.aller('victoire'); const g = d.gagne === 'joueur', nul = d.gagne === 'nul', s = d.temps, quand = `round ${d.round}, ${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, '0')} s`; $('f-titre').textContent = nul ? 'Match nul' : g ? 'Tu as gagné' : 'Tu as perdu'; $('f-type').textContent = d.type === 'ko' ? 'Par KO, ' + quand : d.type === 'arret' ? 'Arrêt de l’arbitre, ' + quand : `Aux points, ${d.j} à ${d.a}`;
+  const j = d.joueur.total, f = Object.entries(j.coups).sort((x, y) => y[1] - x[1])[0]; $('f-detail').textContent = j.lances ? `Tu as lancé ${j.lances} coups et touché ${j.touches} fois, soit ${Math.round(100 * j.touches / j.lances)} %. ${f && f[1] ? { jab: 'Ton coup le plus utilisé est le jab', direct: 'Ton coup le plus utilisé est le direct', crochet: 'Ton coup le plus utilisé est le crochet', uppercut: 'Ton coup le plus utilisé est l’uppercut' }[f[0]] + ` (${f[1]}).` : ''}` : 'Tu n’as lancé aucun coup.';
+  stats($('f-stats'), j, d.adversaire.total); $('f-geste').hidden = mode === 'clavier'; A.screen(nul ? 'NUL' : g ? 'VICTOIRE' : 'DÉFAITE', d.type === 'points' ? `${d.j} - ${d.a}` : d.type === 'ko' ? 'KO' : 'ARRÊT'); setTimeout(() => { if (C.mode === 'fin') ecran('fin'); }, 2200);
+}
+
+// ------------------------------------------------------------------ parcours
+const niveau = () => document.querySelector('input[name=niveau]:checked').value;
+function reglerGarde() { const g = document.querySelector('input[name=garde]:checked').value; P.lead = g; D.lead = g; memo.ecrire('garde', g); memo.ecrire('niveau', niveau()); }
+async function veiller() { try { verrou = await navigator.wakeLock?.request('screen'); } catch { } }
+function commencer() { ech = null; K.sec = false; corps.classList.toggle('filme', mode !== 'clavier'); enPause = false; hote?.dire('jeu'); C.lancer(niveau()); veiller(); }
+function rejouer() { son.valider(); commencer(); }
+function accueil() { enPause = false; ech = null; cam?.fermer(); hote?.fermer(); hote = null; points = null; P.track = null; mode = 'clavier'; corps.classList.remove('filme'); C.passer('attente'); P.setState('garde'); R.setState('garde'); C.dT = 1.75; C.vaT = 0; R.f.group.visible = true; A.screen('BOXE', ''); K.aller('titre'); ecran('titre'); verrou?.release?.().catch(() => { }); verrou = null; }
+function pause(oui) { enPause = oui; ecran(oui ? 'pause' : C.mode === 'repos' ? 'repos' : 'jeu'); if (son.c) oui ? son.c.suspend() : son.c.resume(); }
+function erreur(titre, texte, encore) { $('e-titre').textContent = titre; $('e-texte').textContent = texte; $('e-encore').onclick = encore; ecran('erreur'); }
+const CAUSES = { NotAllowedError: ['La caméra est bloquée', 'Le navigateur a refusé l’accès. Clique sur l’icône de caméra ou de cadenas dans la barre d’adresse, autorise la caméra, puis réessaie.'], NotFoundError: ['Aucune caméra trouvée', 'Branche une webcam, ou joue avec le téléphone comme caméra.'], NotReadableError: ['La caméra est déjà prise', 'Une autre application l’utilise (visioconférence, enregistrement). Ferme-la, puis réessaie.'] };
+let cameras = [], iCam = -1;
+async function jouerPC(id) {
+  son.demarrer(); reglerGarde(); mode = 'pc'; D.reset(); calibrer(); $('cal-titre').textContent = 'Ouverture de la caméra'; $('cal-aide').textContent = 'Le navigateur te demande l’autorisation.';
+  try { cam = cam || new Camera($('video'), lirePoints); if (params.get('lecture')) cam.essais = [params.get('lecture').split('-')]; await cam.ouvrir({ id: id || memo.lire('camera') || undefined }); if (mode !== 'pc') return cam.fermer(); cameras = await Camera.liste(); $('cal-camera').hidden = cameras.length < 2; const act = cam.flux.getVideoTracks()[0]?.getSettings?.().deviceId; iCam = cameras.findIndex(c => c.deviceId === act); $('cal-titre').textContent = 'Préparation de la lecture du corps'; $('cal-aide').textContent = 'Quelques secondes la première fois.'; await cam.demarrer('full'); if (mode === 'pc') ech?.afficher(); }
+  catch (e) { console.error(e); cam?.fermer(); const c = CAUSES[e.name] || (e.message === 'camera-absente' ? ['Caméra indisponible ici', 'Ce navigateur ne donne pas accès à la caméra. Il faut une adresse en https et un navigateur récent.'] : ['La lecture du corps n’a pas démarré', String(e.message || e)]); erreur(...c, () => jouerPC(id)); }
+}
+async function jouerTel() {
+  son.demarrer(); reglerGarde(); mode = 'telephone'; D.reset(); ecran('telephone'); $('tel-etat').textContent = 'Ouverture de la liaison'; hote?.fermer();
+  hote = new Hote(async (e, d) => {
+    if (e === 'ouvert') { $('tel-code').textContent = d; const u = new URL('telephone.html', location.href); u.search = ''; u.searchParams.set('c', d); if (params.get('relais')) u.searchParams.set('relais', params.get('relais')); window.adresseTel = u.href; const { default: qr } = await import('../vendor/qrcode.mjs'), q = qr(0, 'M'); q.addData(u.href); q.make(); $('tel-qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('tel-etat').textContent = 'En attente du téléphone'; }
+    else if (e === 'relie') { $('tel-etat').textContent = 'Téléphone relié'; son.valider(); if (corps.dataset.ecran === 'telephone') calibrer(); } else if (e === 'points') lirePoints(d);
+    else if (e === 'perdu') { if (corps.dataset.ecran === 'calibrage') ecran('telephone'); $('tel-etat').textContent = 'Téléphone déconnecté, il va réessayer'; } else if (e === 'erreur' && corps.dataset.ecran === 'telephone') $('tel-etat').textContent = d + ' Vérifie la connexion, ou joue avec la caméra du PC.';
+  }); hote.ouvrir();
+}
+function calibrer() { C.passer('attente'); C.dT = 2.5; P.setState('garde'); R.setState('garde'); ecran('calibrage'); K.aller('calibrage'); ech = new Echauffement(P, D, { pret: () => { if (corps.dataset.ecran === 'calibrage') commencer(); }, valider: () => { son.valider(); hote?.dire('bip'); } }); ech.afficher(); }
+
+$('b-pc').onclick = () => jouerPC(); $('b-tel').onclick = jouerTel; $('b-clavier').onclick = () => { son.demarrer(); reglerGarde(); mode = 'clavier'; commencer(); }; $('b-regles').onclick = () => ecran('regles'); $('b-rejouer').onclick = rejouer; $('cal-passer').onclick = commencer; $('b-reprendre').onclick = () => pause(false); $('b-pause').onclick = () => pause(true);
+$('cal-camera').onclick = () => { iCam = (iCam + 1) % cameras.length; memo.ecrire('camera', cameras[iCam].deviceId); jouerPC(cameras[iCam].deviceId); };
+$('b-son').onclick = e => { son.muet = !son.muet; if (son.g) son.g.gain.value = son.muet ? 0 : .8; e.target.textContent = son.muet ? 'Remettre le son' : 'Couper le son'; };
+$('b-plein').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => { }); };
+document.querySelectorAll('[data-retour],[data-accueil]').forEach(b => b.onclick = accueil);
+for (const k of ['niveau', 'garde']) { const v = memo.lire(k), r = v && document.querySelector(`input[name=${k}][value="${v}"]`); if (r) r.checked = true; }
+let rT = 0; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => A?.resize(innerWidth, innerHeight), 120); });
+window.boxe = { get C() { return C; }, get D() { return D; }, get P() { return P; }, get R() { return R; }, get K() { return K; }, get A() { return A; }, get cam() { return cam; }, get mode() { return mode; }, tour, lirePoints };
+charger();

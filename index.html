@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boxe : ta caméra te met sur le ring</title>
+<meta name="description" content="Un jeu de boxe en 3D dans le navigateur. La caméra du PC ou du téléphone lit tes gestes, ton boxeur les reproduit.">
+<meta name="theme-color" content="#071233">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23071233'/><path d='M8 14c0-5 4-8 9-8s8 3 8 8c0 4-2 7-5 8v4H11v-4c-2-1-3-4-3-8z' fill='%23e0323b'/><path d='M11 24h9v3h-9z' fill='%23f4efe2'/></svg>">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="js/main.js">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body data-ecran="chargement">
+<canvas id="scene" aria-label="Le ring en 3D"></canvas>
+
+<section id="chargement" class="ecran">
+  <h1 class="logo">Boxe</h1>
+  <div class="barre" role="progressbar" aria-label="Chargement"><i id="ch-barre"></i></div>
+  <p id="ch-texte">Chargement des boxeurs</p>
+</section>
+
+<section id="titre" class="ecran">
+  <div class="colonne">
+    <h1 class="logo">Boxe</h1>
+    <p class="intro">La caméra lit tes gestes. Ton boxeur les fait.</p>
+    <fieldset class="choix" id="niveaux"><legend>Adversaire</legend>
+      <label><input type="radio" name="niveau" value="facile"><span>Facile</span></label>
+      <label><input type="radio" name="niveau" value="normal" checked><span>Normal</span></label>
+      <label><input type="radio" name="niveau" value="difficile"><span>Difficile</span></label>
+    </fieldset>
+    <fieldset class="choix" id="gardes"><legend>Ta garde</legend>
+      <label><input type="radio" name="garde" value="L" checked><span>Droitier</span></label>
+      <label><input type="radio" name="garde" value="R"><span>Gaucher</span></label>
+    </fieldset>
+    <div class="boutons">
+      <button class="grand" id="b-pc">Jouer avec la caméra du PC</button>
+      <button class="grand second" id="b-tel">Jouer avec le téléphone</button>
+      <button class="lien" id="b-clavier">Essayer au clavier</button>
+      <button class="lien" id="b-regles">Comment on joue</button>
+    </div>
+    <p class="note" id="titre-note">L'image de la caméra reste sur l'appareil qui filme. Rien n'est enregistré.</p>
+  </div>
+</section>
+
+<section id="regles" class="ecran voile">
+  <div class="panneau">
+    <h2>Comment on joue</h2>
+    <p>Mets-toi à deux ou trois mètres de la caméra, visible de la tête aux hanches. Boxe devant toi, vers l'écran. Pose la caméra à hauteur de poitrine et garde une lumière devant toi, pas dans ton dos.</p>
+    <p>Poings près du visage, tu pares presque tout. Penche-toi sur le côté pour éviter un coup droit ou un uppercut ; baisse-toi pour laisser passer un crochet. Un coup évité laisse l'adversaire ouvert une seconde : frappe à ce moment-là, tu fais 65 % de dégâts en plus.</p>
+    <p>S'il se couvre le visage, vise le corps. Si tu tombes, frappe dans le vide pour te relever avant dix. Trois rounds de 90 secondes, trois chutes arrêtent le combat.</p>
+    <h3>Au clavier</h3>
+    <p class="touches"><kbd>F</kbd> gauche <kbd>J</kbd> droite <kbd>D</kbd> <kbd>K</kbd> crochets <kbd>C</kbd> <kbd>N</kbd> uppercuts <kbd>Maj</kbd> au corps <kbd>Espace</kbd> garde <kbd>←</kbd> <kbd>→</kbd> <kbd>↓</kbd> esquives <kbd>Échap</kbd> pause</p>
+    <button class="grand" data-retour>Compris</button>
+  </div>
+</section>
+
+<section id="telephone" class="ecran voile">
+  <div class="panneau duo">
+    <div><h2>Relie ton téléphone</h2>
+      <p>Scanne ce code avec l'appareil photo, puis pose le téléphone face à toi, debout, à hauteur de poitrine.</p>
+      <p class="code">Code <b id="tel-code">·····</b></p>
+      <p id="tel-etat" class="etat" role="status">Ouverture de la liaison</p>
+      <button class="lien" data-retour>Retour</button></div>
+    <div id="tel-qr" class="qr" aria-label="Code à scanner"></div>
+  </div>
+</section>
+
+<section id="calibrage" class="ecran">
+  <div class="cal-cam"><canvas id="cal-vue" width="640" height="480"></canvas><p id="cal-info" class="note"></p></div>
+  <div class="cal-texte"><p id="cal-etape" class="etape"></p><h2 id="cal-titre" aria-live="polite">Place-toi devant la caméra</h2><p id="cal-aide"></p><div class="barre"><i id="cal-barre"></i></div><div id="cal-coups" class="pastilles"></div>
+    <div class="boutons rang"><button class="second" id="cal-passer">Passer au combat</button><button class="lien" id="cal-camera" hidden>Changer de caméra</button><button class="lien" data-retour>Retour</button></div></div>
+</section>
+
+<section id="hud" class="ecran" aria-hidden="true">
+  <header>
+    <div class="camp bleu"><b>Toi</b><div class="vie"><s></s><i id="vie-j"></i></div><div class="souffle"><i id="sou-j"></i></div></div>
+    <div class="temps"><span id="h-round">Round 1</span><strong id="h-temps">1:30</strong></div>
+    <div class="camp rouge"><b>Adversaire</b><div class="vie"><s></s><i id="vie-a"></i></div><div class="souffle"><i id="sou-a"></i></div></div>
+  </header>
+  <div id="mot"></div>
+  <div id="grand"></div>
+  <div id="effort"><p>Frappe pour te relever</p><div class="barre"><i></i></div></div>
+  <canvas id="pip" width="288" height="216"></canvas>
+  <p id="h-alerte"></p>
+</section>
+
+<section id="repos" class="ecran"><div class="panneau bas"><h2 id="r-titre">Fin du round 1</h2><div id="r-stats" class="stats"></div><p>Reprise dans <b id="r-s">12</b></p></div></section>
+
+<section id="fin" class="ecran"><div class="colonne"><p id="f-type" class="etape"></p><h2 id="f-titre" class="logo petit"></h2><p id="f-detail"></p><div id="f-stats" class="stats"></div><div class="boutons"><button class="grand" id="b-rejouer">Rejouer</button><button class="lien" data-accueil>Accueil</button></div><p class="note" id="f-geste">Lève les deux bras pour rejouer.</p></div></section>
+
+<section id="pause" class="ecran voile"><div class="panneau"><h2>Pause</h2><div class="boutons"><button class="grand" id="b-reprendre">Reprendre</button><button class="lien" id="b-son">Couper le son</button><button class="lien" data-accueil>Abandonner le combat</button></div></div></section>
+
+<section id="erreur" class="ecran voile"><div class="panneau"><h2 id="e-titre">La caméra ne s'ouvre pas</h2><p id="e-texte"></p><div class="boutons"><button class="grand" id="e-encore">Réessayer</button><button class="lien" data-accueil>Accueil</button></div></div></section>
+
+<div id="coin"><button id="b-pause" title="Pause" aria-label="Pause">II</button><button id="b-plein" title="Plein écran" aria-label="Plein écran">⛶</button></div>
+<video id="video" playsinline muted aria-hidden="true" style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
+<script src="vendor/peerjs.min.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
