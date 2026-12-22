@@ -17,6 +17,12 @@ Poings près du visage, tu pares. Penche-toi sur le côté contre un coup droit 
 
 Au clavier : F et J pour les droites, D et K pour les crochets, C et N pour les uppercuts, Maj pour viser le corps, Espace pour la garde, les flèches pour esquiver, Échap pour la pause.
 
+## Le son
+
+Chaque round a sa musique rock. Elle s'assourdit pendant le compte de l'arbitre et le repos. La touche M coupe tout le son ; le menu de pause (Échap) permet de changer de musique ou de la couper seule.
+
+Pour jouer sur tes propres morceaux, remplace `sons/round1.mp3`, `round2.mp3`, `round3.mp3` ou `accueil.mp3`, puis note la durée de la boucle en secondes dans `BOUCLES`, en haut de `js/son.js`.
+
 ## Ce que voit la caméra
 
 L'image reste dans l'appareil qui filme. Avec le téléphone, seules les positions de treize points du corps partent vers le PC, en liaison directe. Le service public de PeerJS met les deux appareils en relation au départ. S'il ne répond pas, il reste la caméra du PC.
@@ -49,6 +55,6 @@ Puis ouvre http://localhost:8000. La caméra du téléphone exige une adresse en
 
 ## Sources
 
-Le corps des boxeurs part du maillage de base de MakeHuman et des masques de peau de MPFB, tous deux en CC0. Muscles, gants, short, chaussures et textures sont faits par les scripts de `outils/`.
+Le corps des boxeurs part du maillage de base de MakeHuman et des masques de peau de MPFB, tous deux en CC0. Musiques, coups et public viennent d'enregistrements CC0 dont la liste est dans `sons/SOURCES.md`. Muscles, gants, short, chaussures et textures sont faits par les scripts de `outils/`.
 
 Bibliothèques incluses dans `vendor/` : Three.js (MIT), MediaPipe Tasks Vision et ses modèles de pose (Apache 2.0), PeerJS (MIT), qrcode-generator de Kazuhiko Arase (MIT). Polices : Barlow et Big Shoulders Display (SIL Open Font License 1.1).

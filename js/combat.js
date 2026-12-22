@@ -100,7 +100,7 @@ export class Combat {
 
   // ---------------------------------------------------------------- chutes
   tomber(x, B, loc) {
-    x.vie = 0; x.chutes++; x.st.chutes++; this.annuler(); B.setState('chute'); this.tombe = x; this.corps = B; this.lent = .22; this.lentT = 1.15; this.effort = 0; this.but = 10 + x.chutes * 6; this.compte = 0; this.passer('compte'); this.A.excite = 1.6; this.io.son?.foule(1); this.io.son?.gros(); this.io.ecran('chute', { joueur: x === this.j, but: this.but });
+    x.vie = 0; x.chutes++; x.st.chutes++; this.annuler(); B.setState('chute'); this.tombe = x; this.corps = B; this.lent = .22; this.lentT = 1.15; this.effort = 0; this.but = 10 + x.chutes * 6; this.compte = 0; this.passer('compte'); this.A.excite = 1.6; this.io.son?.gros(); this.io.son?.tombe(x === this.j); this.io.ecran('chute', { joueur: x === this.j, but: this.but });
     const n = this.niveau; this.leve = x === this.a ? (x.chutes >= 3 ? 0 : Math.random() < n.leve - (x.chutes - 1) * .22 ? rnd(6, 8.6) : 0) : 0; this.dT = 1.9;
   }
   chuteAuSol(B) { this.io.son?.sol(); this.A.shake = 1; this.A.burst(B.f.world('spine03').setY(.05), V(0, 1, 0), 26, 1.6, .012); }

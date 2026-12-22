@@ -50,7 +50,7 @@
     <p>Poings près du visage, tu pares presque tout. Penche-toi sur le côté pour éviter un coup droit ou un uppercut ; baisse-toi pour laisser passer un crochet. Un coup évité laisse l'adversaire ouvert une seconde : frappe à ce moment-là, tu fais 65 % de dégâts en plus.</p>
     <p>S'il se couvre le visage, vise le corps. Si tu tombes, frappe dans le vide pour te relever avant dix. Trois rounds de 90 secondes, trois chutes arrêtent le combat.</p>
     <h3>Au clavier</h3>
-    <p class="touches"><kbd>F</kbd> gauche <kbd>J</kbd> droite <kbd>D</kbd> <kbd>K</kbd> crochets <kbd>C</kbd> <kbd>N</kbd> uppercuts <kbd>Maj</kbd> au corps <kbd>Espace</kbd> garde <kbd>←</kbd> <kbd>→</kbd> <kbd>↓</kbd> esquives <kbd>Échap</kbd> pause</p>
+    <p class="touches"><kbd>F</kbd> gauche <kbd>J</kbd> droite <kbd>D</kbd> <kbd>K</kbd> crochets <kbd>C</kbd> <kbd>N</kbd> uppercuts <kbd>Maj</kbd> au corps <kbd>Espace</kbd> garde <kbd>←</kbd> <kbd>→</kbd> <kbd>↓</kbd> esquives <kbd>Échap</kbd> pause <kbd>M</kbd> son</p>
     <button class="grand" data-retour>Compris</button>
   </div>
 </section>
@@ -89,11 +89,11 @@
 
 <section id="fin" class="ecran"><div class="colonne"><p id="f-type" class="etape"></p><h2 id="f-titre" class="logo petit"></h2><p id="f-detail"></p><div id="f-stats" class="stats"></div><div class="boutons"><button class="grand" id="b-rejouer">Rejouer</button><button class="lien" data-accueil>Accueil</button></div><p class="note" id="f-geste">Lève les deux bras pour rejouer.</p></div></section>
 
-<section id="pause" class="ecran voile"><div class="panneau"><h2>Pause</h2><div class="boutons"><button class="grand" id="b-reprendre">Reprendre</button><button class="lien" id="b-son">Couper le son</button><button class="lien" data-accueil>Abandonner le combat</button></div></div></section>
+<section id="pause" class="ecran voile"><div class="panneau"><h2>Pause</h2><div class="boutons"><button class="grand" id="b-reprendre">Reprendre</button><button class="lien" id="b-suivante">Changer de musique</button><button class="lien" id="b-musique">Couper la musique</button><button class="lien" id="b-son">Couper le son</button><button class="lien" data-accueil>Abandonner le combat</button></div><p class="note">Pas de son ? Avec un câble HDMI, le PC peut garder le son pour lui. Dans les réglages de son de l'ordinateur, choisis la télé comme sortie, puis recharge la page.</p></div></section>
 
 <section id="erreur" class="ecran voile"><div class="panneau"><h2 id="e-titre">La caméra ne s'ouvre pas</h2><p id="e-texte"></p><div class="boutons"><button class="grand" id="e-encore">Réessayer</button><button class="lien" data-accueil>Accueil</button></div></div></section>
 
-<div id="coin"><button id="b-pause" title="Pause" aria-label="Pause">II</button><button id="b-plein" title="Plein écran" aria-label="Plein écran">⛶</button></div>
+<div id="coin"><button id="b-muet" title="Couper le son (M)" aria-label="Couper le son"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/><path class="onde" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/><path class="croix" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="b-pause" title="Pause" aria-label="Pause">II</button><button id="b-plein" title="Plein écran" aria-label="Plein écran">⛶</button></div>
 <video id="video" playsinline muted aria-hidden="true" style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
 <script src="vendor/peerjs.min.js" defer></script>
 <script type="module" src="js/main.js"></script>
