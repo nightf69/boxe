@@ -61,7 +61,9 @@ SK = {'player': dict(base=(.470, .262, .172), dark=(.330, .160, .100), red=(.50,
       'rival': dict(base=(.150, .074, .043), dark=(.080, .037, .022), red=(.185, .066, .042), lip=(.150, .058, .046), hair=(.008, .006, .005), beard=.70, brow=.7)}
 GEAR = {'player': dict(main=(.012, .035, .20), trim=(.62, .59, .52), glove=(.012, .040, .26), gtrim=(.62, .59, .52), boot=(.62, .61, .57), btrim=(.012, .035, .20), lace=(.02, .05, .25)),
         'rival': dict(main=(.32, .008, .012), trim=(.010, .010, .012), glove=(.36, .010, .012), gtrim=(.012, .012, .014), boot=(.012, .012, .014), btrim=(.32, .008, .012), lace=(.75, .72, .66))}
-def materials(name, body, gear, hr, eyes, T, OUT):
+GEAR['player_kick'] = dict(GEAR['player'], main=(.010, .012, .018), trim=(.020, .110, .58))
+GEAR['rival_kick'] = dict(GEAR['rival'], main=(.34, .010, .014), trim=(.60, .40, .10))
+def materials(name, body, gear, hr, eyes, T, OUT, tenue=None):
     c = SK[name]; m = start('peau')
     red, beard, hair, brow, vein, face, br, nose, hd = [attr('m_' + k) for k in 'red beard hair brow vein face bruise nose head'.split()]
     lip = tex(T + '/mpfb_lips.jpg'); areo = tex(T + '/mpfb_aureolae.jpg'); lid = tex(T + '/mpfb_eyelids.jpg'); ear = tex(T + '/mpfb_ears.jpg')
@@ -80,7 +82,7 @@ def materials(name, body, gear, hr, eyes, T, OUT):
     ro = .50 + (skn - .5) * .30 + (wr - .5) * .15 - nose * .13 - lip * .12 - .05 * face + beard * .08 + hair * .22 - (noise(9, 3) - .5) * .22
     finish(m, col, ro.sat(), ht, (cav * .45 + wide * .55), br); body.data.materials.clear(); body.data.materials.append(m)
 
-    q = GEAR[name]; m = start('tenue'); k = attr('g_mat'); is_ = lambda i: X.m('COMPARE', k, float(i), .45)
+    q = GEAR[tenue or name]; m = start('tenue'); k = attr('g_mat'); is_ = lambda i: X.m('COMPARE', k, float(i), .45)
     band, hem, side, toe, rim, gd, gt = [attr('g_' + s) for s in 'band hem side toe rim d t'.split()]
     band = band.ss(-.0500, -.0488); hem = hem.ss(.0162, .0150); side = 1 - side.abs() * 2.6
     P = pos(); sep = X.t.nodes.new('ShaderNodeSeparateXYZ'); X.t.links.new(P, sep.inputs[0]); z = X(sep.outputs[2]); px = X(sep.outputs[0])
@@ -100,7 +102,7 @@ def materials(name, body, gear, hr, eyes, T, OUT):
     m = start('poils'); sh = attr('_SHADE'); b = m.node_tree.nodes['Principled BSDF']; X.t.links.new(mix((0, 0, 0), tuple(min(1, x * 2.2) for x in c['hair']), (sh * .75).sat()).k, b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5; hr.data.materials.clear(); hr.data.materials.append(m)
     im = eye_tex(name); I = bpy.data.images.new('oeil', 512, 512); I.pixels.foreach_set(np.c_[im.reshape(-1, 3), np.ones(512 * 512)].astype(np.float32).ravel()); I.pack(); m = start('oeil'); t = X.t.nodes.new('ShaderNodeTexImage'); t.image = I; b = m.node_tree.nodes['Principled BSDF']; X.t.links.new(t.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .06
     from PIL import Image
-    Image.fromarray((np.clip(im[::-1], 0, 1) * 255).astype(np.uint8)).save(f'{OUT}/{name}_oeil.png')
+    Image.fromarray((np.clip(im[::-1], 0, 1) * 255).astype(np.uint8)).save(f'{OUT}/{tenue or name}_oeil.png')
     for e in eyes: e.data.materials.clear(); e.data.materials.append(m)
 def eye_tex(name, N=512):
     """Iris vu de face : fibres radiales, limbe sombre, veines du blanc. sRGB."""

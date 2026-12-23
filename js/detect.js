@@ -2,9 +2,10 @@
 // Repère local : le joueur regarde la caméra, donc +Z ; sa gauche est en +X ; +Y monte.
 import { Traits } from './traits.js';
 import { CLASSES } from './reseau.js';
+import { Jambes } from './detect-jambes.js';
 const N = { nez: 0, oeilG: 2, oeilD: 5, orG: 7, orD: 8, epG: 11, epD: 12, coG: 13, coD: 14, poG: 15, poD: 16, inG: 19, inD: 20, haG: 23, haD: 24 };
 /** Points utiles, dans l'ordre d'envoi du téléphone. */
-export const UTILES = [0, 7, 8, 11, 12, 13, 14, 15, 16, 19, 20, 23, 24];
+export const UTILES = [0, 7, 8, 11, 12, 13, 14, 15, 16, 19, 20, 23, 24, 25, 26, 27, 28];
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], mil = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 const len = a => Math.hypot(a[0], a[1], a[2]), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -20,10 +21,10 @@ const euro3 = (...a) => { const e = [0, 1, 2].map(() => new Euro(...a)); return 
 export class Detect {
   /** on(evt, data) : 'coup' {side,type,zone,force}, 'bras' (les deux bras levés), 'garde'. */
   constructor(on = () => {}, reseau = null) {
-    this.reseau = reseau; this.traits = new Traits();
+    this.pieds = false; this.jambes = new Jambes(d => this.on('coup', { ...d, zone: 'tete', vit: 0 })); this.reseau = reseau; this.traits = new Traits();
     this.on = on; this.track = { ok: false, x: 0, duck: 0, pitch: 0, yaw: 0, roll: 0, hp: 0, hy: 0, hr: 0, arm: { L: null, R: null } }; this.garde = 0; this.x = 0; this.bas = 0; this.sens = 1; this.seuil = { deux: .55, seul: .97, relache: .6, croise: .3 }; this.lead = 'L'; this.reset();
   }
-  reset() { this.F = {}; this.traits.vider(); this.pr = { L: null, R: null }; this.libre = { L: true, R: true }; this.t = 0; this.n0 = null; this.der = { L: -9, R: -9 }; this.vu = 0; this.levesT = 0; this.gardeT = 0; this.presence = 0; }
+  reset() { this.F = {}; this.tibia = 0; this.traits.vider(); this.jambes.vider(); this.pr = { L: null, R: null }; this.libre = { L: true, R: true }; this.t = 0; this.n0 = null; this.der = { L: -9, R: -9 }; this.vu = 0; this.levesT = 0; this.gardeT = 0; this.presence = 0; }
   filtre(k, p, dt, ...a) { return (this.F[k] || (this.F[k] = euro3(...a)))(p, dt); }
 
   /** wl : points 3D en mètres ; lm : points dans l'image (0..1) ; asp : largeur / hauteur ; t : secondes. */
@@ -35,7 +36,7 @@ export class Detect {
     // ---- cadrage : échelle du corps dans l'image, position de repos
     const eG = I(N.epG), eD = I(N.epD), hG = I(N.haG), hD = I(N.haD), ms = [(eG[0] + eD[0]) / 2, (eG[1] + eD[1]) / 2], mh = [(hG[0] + hD[0]) / 2, (hG[1] + hD[1]) / 2], tor = Math.hypot(ms[0] - mh[0], ms[1] - mh[1]), lar = Math.hypot(eG[0] - eD[0], eG[1] - eD[1]), nz = I(N.nez), ec = Math.max(lar, vuH > .5 ? tor * .68 : 0);
     this.ech = this.ech ? lerp(this.ech, ec, 1 - Math.exp(-dt * (ec > this.ech ? 2.5 : .5))) : ec; const S = this.ech;
-    this.cadre = nz[1] < .02 ? 'tete' : S > .36 ? 'pres' : S < .07 ? 'loin' : vuH < .45 && mh[1] > .98 ? 'hanches' : 'bon';
+    this.cadre = nz[1] < .02 ? 'tete' : S > .36 ? 'pres' : S < .07 ? 'loin' : vuH < .45 && mh[1] > .98 ? 'hanches' : this.pieds && this.jambes.vues < .5 ? 'jambes' : 'bon';
     const tete = [lerp(ms[0], nz[0], .8), lerp(ms[1], nz[1], .5)]; if (!this.n0) this.n0 = { x: tete[0], y: tete[1] }; const rx = (tete[0] - this.n0.x) / S, ry = (tete[1] - this.n0.y) / S;
     const calme = Math.abs(rx) < .28 && Math.abs(ry) < .22; this.n0.x += (tete[0] - this.n0.x) * (1 - Math.exp(-dt / (calme ? 1.1 : 3.2))); this.n0.y += (tete[1] - this.n0.y) * (1 - Math.exp(-dt / (ry < 0 ? .9 : calme ? 2 : 6)));
     const xy = this.filtre('xy', [rx, ry, 0], dt, 2.2, .9); this.x = clamp(xy[0] / .62, -1.3, 1.3); this.bas = clamp((xy[1] - .10) / .62, 0, 1.3);
@@ -52,7 +53,7 @@ export class Detect {
       const u = this.filtre('u' + s, seg(g * (q[2] - q[0]), q[3] - q[1], zE, .58, -.05), dt, 3, 1.4), f = this.filtre('f' + s, seg(g * (q[4] - q[2]), q[5] - q[3], zW, .52, -.12), dt, 3.4, 1.8), W = [u[0] + f[0], u[1] + f[1], u[2] + f[2]], ext = len(W) / 1.1;
       T.arm[s] = { u: vec(unit(u)), f: vec(unit(f)), ext, w: clamp((vu - .25) / .35, 0, 1) }; bras[s] = { q, ext, vu, ima: I(p), imc: I(c), ime: I(e) };
     }
-    this.gestes(bras, nez, oc, dt, t, S, nz); this.coups(bras, t); this.bras = bras;
+    this.gestes(bras, nez, oc, dt, t, S, nz); if (this.pieds) this.jambes.lire(lm, wl, asp, t); this.tibia = this.pieds ? clamp((this.jambes.leve - .22) / .2, 0, 1) : 0; this.coups(bras, t); this.bras = bras;
   }
   gestes(b, nez, oc, dt, t, S, nz) {
     // garde : les deux poings près du visage, dans l'image
@@ -66,7 +67,7 @@ export class Detect {
     if (!this.reseau || this.traits.h.length < 3) return;
     for (const s of ['L', 'R']) {
       const p = this.reseau.lire(this.traits.vecteur(s)), av = this.pr[s]; this.pr[s] = p; if (b[s].vu < .25) continue; if (!this.libre[s]) { if (p[0] > this.seuil.relache && t - this.der[s] > .16) this.libre[s] = true; continue; }
-      if (t - this.der[s] < .20 || this.levesT > .1) continue; let k = 0, v = 0; for (let i = 1; i < 5; i++) { const x = av ? (p[i] + av[i]) / 2 : p[i] / 2; if (x > v) { v = x; k = i; } } const q = this.seuil, lent = q.fixe ? 0 : clamp((this.pas - .042) / .024, 0, 1), deux = lerp(q.deux, .35, lent), seul = lerp(q.seul, .70, lent), o1 = t - this.der[s === 'L' ? 'R' : 'L'] < .34 ? q.croise : 0; let sur = v * this.sens > deux + o1 && p[k] > .5; if (!sur) for (let i = 1; i < 5; i++) if (p[i] * this.sens > seul + o1 * .5) { sur = true; k = i; } if (!sur) continue;
+      if (t - this.der[s] < .20 || this.levesT > .1 || (this.pieds && this.jambes.occupe(t))) continue; let k = 0, v = 0; for (let i = 1; i < 5; i++) { const x = av ? (p[i] + av[i]) / 2 : p[i] / 2; if (x > v) { v = x; k = i; } } const q = this.seuil, lent = q.fixe ? 0 : clamp((this.pas - .042) / .024, 0, 1), deux = lerp(q.deux, .35, lent), seul = lerp(q.seul, .70, lent), o1 = t - this.der[s === 'L' ? 'R' : 'L'] < .34 ? q.croise : 0; let sur = v * this.sens > deux + o1 && p[k] > .5; if (!sur) for (let i = 1; i < 5; i++) if (p[i] * this.sens > seul + o1 * .5) { sur = true; k = i; } if (!sur) continue;
       const o = this.traits, c = o.h[o.h.length - 1][s], a = o.avant(s, .10), L = q => Math.hypot(q[2] - q[0], q[3] - q[1]) + Math.hypot(q[4] - q[2], q[5] - q[3]), vit = Math.hypot(c[4] - a[4], c[5] - a[5], 1.3 * (L(c) - L(a))) / .10, force = clamp(.62 + vit * .105, .7, 1.4), type = CLASSES[k]; this.der[s] = t; this.libre[s] = false; this.vit = vit;
       const zone = type === 'droit-corps' || (type === 'crochet' && c[5] - this.chuteU < -.14) ? 'corps' : 'tete'; this.on('coup', { side: s, type: type.startsWith('droit') ? (s === this.lead ? 'jab' : 'direct') : type, zone, force, vit });
     }

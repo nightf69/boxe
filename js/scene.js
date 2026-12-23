@@ -24,13 +24,29 @@ function heightToNormal(w, h, f, k) {
   x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
+/** Traînée d'air derrière un gant ou un pied lancé. */
+class Trainee {
+  constructor(scene, couleur, n = 16) {
+    this.n = n; this.pts = []; this.a = 0; const g = new THREE.BufferGeometry(), idx = []; this.pos = new Float32Array(n * 6); this.k = new Float32Array(n * 2); this.v = new Float32Array(n * 2); for (let i = 0; i < n; i++) { this.v[i * 2] = -1; this.v[i * 2 + 1] = 1; if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); }
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('k', new THREE.BufferAttribute(this.k, 1)); g.setAttribute('v', new THREE.BufferAttribute(this.v, 1)); g.setIndex(idx);
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(couleur) } }, vertexShader: 'attribute float k,v;varying float K,W;void main(){K=k;W=v;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;varying float K,W;void main(){float e=1.-W*W;gl_FragColor=vec4(mix(c,vec3(1.),.35)*e*e*K*K*.42,1.);}' })); this.m.frustumCulled = false; this.m.visible = false; scene.add(this.m);
+  }
+  /** p : position du gant ou du pied, null si rien ne part. */
+  suivre(p, dt, cam, large) {
+    for (const q of this.pts) q.t -= dt / .16; if (p && dt > 0) { const d = this.pts[0]; if (d && d.p.distanceTo(p) > .9) this.pts.length = 0; this.pts.unshift({ p: p.clone(), t: 1, l: large }); } this.pts = this.pts.filter(q => q.t > 0).slice(0, this.n); const N = this.pts.length; if (!(this.m.visible = N > 2)) return;
+    const t = new THREE.Vector3(), o = new THREE.Vector3(), w = new THREE.Vector3(); for (let i = 0; i < this.n; i++) { const j = Math.min(i, N - 1), q = this.pts[j]; t.copy(this.pts[Math.max(0, j - 1)].p).sub(this.pts[Math.min(N - 1, j + 1)].p); o.copy(q.p).sub(cam.position); w.crossVectors(t, o); if (w.lengthSq() > 1e-10) w.normalize(); w.multiplyScalar(q.l * (.35 + .65 * q.t)); this.pos.set([q.p.x - w.x, q.p.y - w.y, q.p.z - w.z, q.p.x + w.x, q.p.y + w.y, q.p.z + w.z], i * 6); const k = i < N ? q.t * Math.min(1, t.length() * 9) * Math.min(1, i / 2) : 0; this.k[i * 2] = this.k[i * 2 + 1] = k; }
+    const A = this.m.geometry.attributes; A.position.needsUpdate = A.k.needsUpdate = true;
+  }
+}
+
 export class Arena {
   constructor(canvas, quality) {
+    this.nom = 'KICKBOXING';
     this.q = quality; const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.22; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x05060a); this.scene.fog = new THREE.FogExp2(0x0a0c14, .042);
     this.camera = new THREE.PerspectiveCamera(38, 16 / 9, .08, 80); this.shake = 0; this.time = 0;
-    this.buildEnv(); this.buildLights(); this.buildRing(); this.buildHall(); this.buildParticles();
+    this.buildEnv(); this.buildLights(); this.buildRing(); this.buildHall(); this.buildParticles(); this.trainees = [new Trainee(this.scene, 0x6f94ff), new Trainee(this.scene, 0xff6a4a)];
   }
 
   buildEnv() { // éclairage d'ambiance : boîtes à lumière au-dessus d'un ring clair
@@ -51,18 +67,18 @@ export class Arena {
 
   buildRing() {
     const S = this.scene, R = RING, A = R + .62; this.ring = new THREE.Group(); S.add(this.ring);
-    const cv = canvasTex(2048, 2048, (x, w) => {
-      x.fillStyle = '#cfcabd'; x.fillRect(0, 0, w, w); const m = w / (2 * A), c = w / 2;
+    const tapis = (x, w) => {
+      x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#cfcabd'; x.fillRect(0, 0, w, w); const m = w / (2 * A), c = w / 2;
       x.save(); x.globalAlpha = .5; for (let i = 0; i < 240; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 1), s = rnd(60, 340); x.save(); x.translate(rnd(w), rnd(w)); x.rotate(rnd(6)); x.scale(s, s * rnd(.3, 1)); g.addColorStop(0, i % 3 ? 'rgba(120,112,98,.10)' : 'rgba(236,232,220,.14)'); g.addColorStop(1, 'rgba(120,112,98,0)'); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); } x.restore();
       x.fillStyle = '#12348f'; for (const [a, b, d, e] of [[0, 0, w, .52 * m], [0, w - .52 * m, w, .52 * m], [0, 0, .52 * m, w], [w - .52 * m, 0, .52 * m, w]]) x.fillRect(a, b, d, e);
       x.fillStyle = '#a5141d'; for (const [a, b] of [[0, 0], [w, w]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(a + (a ? -1 : 1) * 1.55 * m, b); x.lineTo(a, b + (b ? -1 : 1) * 1.55 * m); x.fill(); }
       x.translate(c, c); x.strokeStyle = '#12348f'; x.lineWidth = .075 * m; x.beginPath(); x.arc(0, 0, 1.32 * m, 0, 7); x.stroke(); x.lineWidth = .02 * m; x.beginPath(); x.arc(0, 0, 1.20 * m, 0, 7); x.stroke();
-      x.fillStyle = '#12348f'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${1.02 * m}px ${FONT}`; x.fillText('BOXE', 0, .05 * m); x.fillStyle = '#a5141d'; x.fillRect(-.86 * m, .50 * m, 1.72 * m, .055 * m); x.fillRect(-.86 * m, -.52 * m, 1.72 * m, .055 * m);
+      x.fillStyle = '#12348f'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${1.02 * m}px ${FONT}`; x.fillText(this.nom, 0, .05 * m, 1.86 * m); x.fillStyle = '#a5141d'; x.fillRect(-.86 * m, .50 * m, 1.72 * m, .055 * m); x.fillRect(-.86 * m, -.52 * m, 1.72 * m, .055 * m);
       x.setTransform(1, 0, 0, 1, 0, 0); // traces de semelles, plis, gouttes
       for (let i = 0; i < 900; i++) { const a = rnd(6.28), d = Math.pow(rnd(), .7) * 2.5 * m; x.save(); x.translate(c + Math.cos(a) * d, c + Math.sin(a) * d); x.rotate(rnd(6)); x.strokeStyle = `rgba(48,42,36,${rnd(.02, .11)})`; x.lineWidth = rnd(2, 9); x.beginPath(); x.arc(0, 0, rnd(10, 60), 0, rnd(.3, 1.4)); x.stroke(); x.restore(); }
       x.strokeStyle = 'rgba(40,36,30,.16)'; x.lineWidth = 2; for (const k of [w / 3, 2 * w / 3]) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, w); x.stroke(); x.beginPath(); x.moveTo(0, k); x.lineTo(w, k); x.stroke(); }
       for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(60,50,40,${rnd(.04, .14)})`; x.beginPath(); x.arc(c + rnd(-2.2, 2.2) * m, c + rnd(-2.2, 2.2) * m, rnd(1, 5), 0, 7); x.fill(); }
-    });
+    }, cv = canvasTex(2048, 2048, tapis); this.repeindre = () => { tapis(cv.image.getContext('2d'), 2048); cv.needsUpdate = true; };
     const nm = heightToNormal(256, 256, (i, j) => Math.sin(i * Math.PI / 4) * .5 * (((i >> 3) + (j >> 3)) & 1 ? 1 : .4) + Math.sin(j * Math.PI / 4) * .5 * (((i >> 3) + (j >> 3)) & 1 ? .4 : 1) + Math.random() * .3, .55); nm.repeat.set(26, 26);
     const top = new THREE.Mesh(new THREE.PlaneGeometry(2 * A, 2 * A).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: cv, normalMap: nm, color: 0x8f8f8f, normalScale: new THREE.Vector2(.5, .5), roughness: .82 })); top.receiveShadow = true; this.ring.add(top);
     const sk = canvasTex(2048, 256, (x, w, h) => { x.fillStyle = '#0a1c4d'; x.fillRect(0, 0, w, h); x.fillStyle = '#a5141d'; x.fillRect(0, h * .86, w, h * .05); x.fillStyle = '#d9d3c4'; x.fillRect(0, h * .80, w, h * .025); x.font = `900 ${h * .5}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 0; i < 3; i++) x.fillText('COMBAT EN DIRECT', w * (i + .5) / 3, h * .44, w * .3); for (let i = 0; i < 60; i++) { const g = x.createLinearGradient(i * 34, 0, i * 34 + 34, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, `rgba(0,0,0,${rnd(.05, .22)})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(i * 34, 0, 34, h); } });
@@ -100,8 +116,10 @@ export class Arena {
     // écrans géants
     this.screenC = document.createElement('canvas'); this.screenC.width = 1024; this.screenC.height = 384; this.screenT = new THREE.CanvasTexture(this.screenC); this.screenT.colorSpace = THREE.SRGBColorSpace;
     for (const [x, z, r] of [[0, -15.5, 0], [-14.5, -4, Math.PI / 2 * .85], [14.5, -4, -Math.PI / 2 * .85], [0, 15.5, Math.PI]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 2.85), new THREE.MeshBasicMaterial({ map: this.screenT, color: new THREE.Color(1.7, 1.7, 1.7), fog: false })); m.position.set(x, 6.1, z); m.rotation.y = r; hall.add(m); const f = new THREE.Mesh(new THREE.BoxGeometry(7.9, 3.15, .2), tm); f.position.copy(m.position).addScaledVector(V(Math.sin(r), 0, Math.cos(r)), -.13); f.rotation.y = r; hall.add(f); }
-    this.screen('BOXE', '');
+    this.screen(this.nom, '');
   }
+  /** Nom de la discipline, peint sur le tapis et affiché sur les écrans. */
+  baptiser(nom) { if (this.nom === nom) return; this.nom = nom; this.repeindre(); }
   screen(big, small, col = '#f4efe2') {
     if (this._s === big + small) return; this._s = big + small; const c = this.screenC, x = c.getContext('2d'); x.fillStyle = '#071233'; x.fillRect(0, 0, 1024, 384); x.fillStyle = '#a5141d'; x.fillRect(0, 344, 1024, 40); x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${small ? 210 : 280}px ${FONT}`; x.fillText(big, 512, small ? 135 : 180, 960); if (small) { x.font = `700 84px ${FONT}`; x.fillStyle = '#8fb0ff'; x.fillText(small, 512, 282, 960); }
     x.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < 384; y += 4) x.fillRect(0, y, 1024, 1.4); this.screenT.needsUpdate = true;
@@ -146,7 +164,7 @@ export class Arena {
     if (q.dof) { // flou de l'arrière-plan seulement
       this.dof = new ShaderPass(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, tD: { value: null }, n: { value: .08 }, f: { value: 80 }, foc: { value: 3.8 }, asp: { value: w / h } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader: `uniform sampler2D tDiffuse,tD;uniform float n,f,foc,asp;varying vec2 u;float Z(vec2 p){float d=texture2D(tD,p).r;return n*f/(f-d*(f-n));}float C(float z){return clamp((z-foc)/z*1.25,0.,1.);}
-          void main(){float z=Z(u),c=C(z);vec4 b=texture2D(tDiffuse,u);if(c<.03){gl_FragColor=b;return;}vec3 s=b.rgb;float w=1.;float R=.0085*c,J=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));for(int i=1;i<30;i++){float r=sqrt((float(i)-.5+J)/30.),a=float(i)*2.39996+J*6.2832;vec2 o=vec2(cos(a),sin(a)*asp)*r*R;float k=C(Z(u+o));float g=smoothstep(.0,.25,k);vec3 q=texture2D(tDiffuse,u+o).rgb;q=min(q,vec3(3.));float l=1.+max(q.r,max(q.g,q.b))*.35;s+=q*g*l;w+=g*l;}gl_FragColor=vec4(s/w,1.);}` })); c.addPass(this.dof); }
+          void main(){float z=Z(u),c=C(z);vec4 b=texture2D(tDiffuse,u);if(c<.03){gl_FragColor=b;return;}vec3 s=b.rgb;float w=1.;float R=.0085*c,J=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*smoothstep(.15,.75,c);for(int i=1;i<30;i++){float r=sqrt((float(i)-.5+J)/30.),a=float(i)*2.39996+J*6.2832;vec2 o=vec2(cos(a),sin(a)*asp)*r*R;float k=C(Z(u+o));float g=smoothstep(.0,.25,k);vec3 q=texture2D(tDiffuse,u+o).rgb;q=min(q,vec3(3.));float l=1.+max(q.r,max(q.g,q.b))*.35;s+=q*g*l;w+=g*l;}gl_FragColor=vec4(s/w,1.);}` })); c.addPass(this.dof); }
     this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), .20, .55, 1.15); c.addPass(this.bloom); c.addPass(new OutputPass());
     this.grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value: 0 }, hurt: { value: 0 }, rb: { value: 0 }, sat: { value: 1.16 }, ko: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader: `uniform sampler2D tDiffuse;uniform float t,hurt,rb,sat,ko;varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -166,7 +184,7 @@ export class Arena {
     for (const r of this.ropes) { r.v += (-r.d * 260 - r.v * 5) * dt; r.d += r.v * dt; r.m.position.y = r.y + r.d * .4; const s = r.s * Math.PI / 2; r.m.position.x = Math.sin(s) * (RING + r.d); r.m.position.z = Math.cos(s) * (RING + r.d); }
   }
   render(dt) {
-    const g = this.grade.uniforms; g.t.value = this.time; this.shake *= Math.exp(-dt * 7.5); if (this.shake > .002) { const c = this.camera, s = this.shake; c.position.x += rnd(-1, 1) * s * .035; c.position.y += rnd(-1, 1) * s * .035; c.rotateZ(rnd(-1, 1) * s * .012); }
+    const g = this.grade.uniforms; g.t.value = this.time; this.shake *= Math.exp(-dt * 7.5); if (this.shake > .002) { const c = this.camera, s = this.shake, h = this.horloge = (this.horloge || 0) + dt, o = (a, b) => Math.sin(h * a + b) * .6 + Math.sin(h * a * 1.7 + b * 2.3) * .4; c.position.x += o(47, 0) * s * .030; c.position.y += o(53, 1.7) * s * .030; c.rotateZ(o(41, 3.1) * s * .010); } // vibration continue, pas un tirage au sort à chaque image
     if (this.dof) this.dof.uniforms.tD.value = this.composer.readBuffer.depthTexture || this.composer.renderTarget2.depthTexture; this.renderer.info.reset(); this.composer.render(dt);
   }
 }

@@ -40,3 +40,9 @@ kbd{font:600 calc(var(--u)*1.3)/1 Barlow;border:1px solid #ffffff66;padding:.25e
 @media (max-aspect-ratio:1/1){:root{--u:clamp(8px,2.1vw,20px)}.duo{flex-direction:column}#calibrage{flex-direction:column;justify-content:flex-end;align-items:stretch}.cal-cam{order:0;width:60%}#titre,#fin{align-items:flex-end;background:linear-gradient(0deg,#060d22f5 30%,#060d2299 60%,#060d2200)}button.grand{min-width:0;width:100%}.colonne{width:100%}.boutons{align-items:stretch}.boutons .lien{align-self:flex-start}}
 @media (prefers-reduced-motion:reduce){#mot.va,#grand.va{animation-timing-function:step-end}}
 #f-titre{white-space:nowrap}
+
+/* kickboxing */
+body[data-sport=boxe] .k{display:none}.jambe i{background:#8fb0ff;transition:transform .2s}.jambe.mal i{background:var(--rouge)}
+#conseil{position:absolute;left:50%;top:39%;transform:translateX(-50%);font:700 calc(var(--u)*2.7)/1 var(--titre);color:var(--creme);text-shadow:0 2px 12px #000c;white-space:nowrap;opacity:0}#conseil.va{animation:conseil 1s ease-out}@keyframes conseil{0%{opacity:0}12%{opacity:1}70%{opacity:1}100%{opacity:0}}
+body[data-sport=kick] #titre .logo{font-size:calc(var(--u)*7.4)}
+#titre .colonne{gap:calc(var(--u)*1.15)}body[data-sport=kick] #titre .logo{font-size:calc(var(--u)*6.6)}

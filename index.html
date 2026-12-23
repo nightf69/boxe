@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Boxe : ta caméra te met sur le ring</title>
-<meta name="description" content="Un jeu de boxe en 3D dans le navigateur. La caméra du PC ou du téléphone lit tes gestes, ton boxeur les reproduit.">
+<title>Kickboxing : ta caméra te met sur le ring</title>
+<meta name="description" content="Un jeu de kickboxing et de boxe en 3D dans le navigateur. La caméra du PC ou du téléphone lit tes gestes, ton combattant les reproduit.">
 <meta name="theme-color" content="#071233">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23071233'/><path d='M8 14c0-5 4-8 9-8s8 3 8 8c0 4-2 7-5 8v4H11v-4c-2-1-3-4-3-8z' fill='%23e0323b'/><path d='M11 24h9v3h-9z' fill='%23f4efe2'/></svg>">
 <link rel="stylesheet" href="style.css">
@@ -15,15 +15,19 @@
 <canvas id="scene" aria-label="Le ring en 3D"></canvas>
 
 <section id="chargement" class="ecran">
-  <h1 class="logo">Boxe</h1>
+  <h1 class="logo nom-jeu">Kickboxing</h1>
   <div class="barre" role="progressbar" aria-label="Chargement"><i id="ch-barre"></i></div>
   <p id="ch-texte">Chargement des boxeurs</p>
 </section>
 
 <section id="titre" class="ecran">
   <div class="colonne">
-    <h1 class="logo">Boxe</h1>
-    <p class="intro">La caméra lit tes gestes. Ton boxeur les fait.</p>
+    <h1 class="logo nom-jeu">Kickboxing</h1>
+    <p class="intro" id="t-intro">Poings, pieds, genoux. La caméra lit tes gestes, ton combattant les fait.</p>
+    <fieldset class="choix"><legend>Discipline</legend>
+      <label><input type="radio" name="sport" value="kick" checked><span>Kickboxing</span></label>
+      <label><input type="radio" name="sport" value="boxe"><span>Boxe</span></label>
+    </fieldset>
     <fieldset class="choix" id="niveaux"><legend>Adversaire</legend>
       <label><input type="radio" name="niveau" value="facile"><span>Facile</span></label>
       <label><input type="radio" name="niveau" value="normal" checked><span>Normal</span></label>
@@ -46,11 +50,15 @@
 <section id="regles" class="ecran voile">
   <div class="panneau">
     <h2>Comment on joue</h2>
-    <p>Mets-toi à deux ou trois mètres de la caméra, visible de la tête aux hanches. Boxe devant toi, vers l'écran. Pose la caméra à hauteur de poitrine et garde une lumière devant toi, pas dans ton dos.</p>
+    <p>Mets-toi à deux ou trois mètres de la caméra, visible de la tête aux hanches<span class="k"> (des pieds à la tête en kickboxing, donc plutôt trois mètres)</span>. Frappe devant toi, vers l'écran. Pose la caméra à hauteur de poitrine et garde une lumière devant toi, pas dans ton dos.</p>
     <p>Poings près du visage, tu pares presque tout. Penche-toi sur le côté pour éviter un coup droit ou un uppercut ; baisse-toi pour laisser passer un crochet. Un coup évité laisse l'adversaire ouvert une seconde : frappe à ce moment-là, tu fais 65 % de dégâts en plus.</p>
     <p>S'il se couvre le visage, vise le corps. Si tu tombes, frappe dans le vide pour te relever avant dix. Trois rounds de 90 secondes, trois chutes arrêtent le combat.</p>
+    <div class="k"><h3>Jambes et poing retourné</h3>
+    <p>Le low kick use sa jambe : il boite, prépare ses coups plus lentement et ses coups de pied faiblissent. Quand le sien arrive, lève le genou pour parer du tibia. La garde n'arrête qu'une partie des middle kicks et des genoux. Baisse-toi sous un high kick ou un poing retourné.</p>
+    <p>Pour le poing retourné, fais un tour complet sur toi-même. Dégage l'espace autour de toi : ni meuble, ni enfant, ni chien.</p></div>
     <h3>Au clavier</h3>
     <p class="touches"><kbd>F</kbd> gauche <kbd>J</kbd> droite <kbd>D</kbd> <kbd>K</kbd> crochets <kbd>C</kbd> <kbd>N</kbd> uppercuts <kbd>Maj</kbd> au corps <kbd>Espace</kbd> garde <kbd>←</kbd> <kbd>→</kbd> <kbd>↓</kbd> esquives <kbd>Échap</kbd> pause <kbd>M</kbd> son</p>
+    <p class="touches k"><kbd>R</kbd> <kbd>U</kbd> low kick <kbd>E</kbd> <kbd>I</kbd> middle, high avec Maj <kbd>S</kbd> <kbd>L</kbd> genou <kbd>G</kbd> <kbd>H</kbd> poing retourné <kbd>↑</kbd> parade du tibia</p>
     <button class="grand" data-retour>Compris</button>
   </div>
 </section>
@@ -74,11 +82,12 @@
 
 <section id="hud" class="ecran" aria-hidden="true">
   <header>
-    <div class="camp bleu"><b>Toi</b><div class="vie"><s></s><i id="vie-j"></i></div><div class="souffle"><i id="sou-j"></i></div></div>
+    <div class="camp bleu"><b>Toi</b><div class="vie"><s></s><i id="vie-j"></i></div><div class="souffle"><i id="sou-j"></i></div><div class="souffle jambe k"><i id="jam-j"></i></div></div>
     <div class="temps"><span id="h-round">Round 1</span><strong id="h-temps">1:30</strong></div>
-    <div class="camp rouge"><b>Adversaire</b><div class="vie"><s></s><i id="vie-a"></i></div><div class="souffle"><i id="sou-a"></i></div></div>
+    <div class="camp rouge"><b>Adversaire</b><div class="vie"><s></s><i id="vie-a"></i></div><div class="souffle"><i id="sou-a"></i></div><div class="souffle jambe k"><i id="jam-a"></i></div></div>
   </header>
   <div id="mot"></div>
+  <div id="conseil"></div>
   <div id="grand"></div>
   <div id="effort"><p>Frappe pour te relever</p><div class="barre"><i></i></div></div>
   <canvas id="pip" width="288" height="216"></canvas>

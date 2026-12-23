@@ -76,7 +76,7 @@ export async function loadFighter(name, { aniso = 8, base = 'modeles/', size = '
 export class Fighter {
   constructor(name, scene, info, t) {
     this.name = name; this.group = new THREE.Group(); this.info = info; this.group.add(scene);
-    const dark = name === 'rival';
+    const dark = name.startsWith('rival'), kick = this.kick = name.endsWith('_kick');
     this.u = { uSweat: { value: .25 }, uBruise: { value: 0 }, uTime: { value: 0 }, uSSS: { value: dark ? V(.26, .10, .06) : V(.42, .17, .11) }, uSway: { value: V() } };
     const skin = new THREE.MeshPhysicalMaterial({ color: dark ? 0xffffff : 0xf2d6c2, map: t.sc, aoMap: t.so, roughnessMap: t.so, normalMap: t.sn, normalScale: new THREE.Vector2(.6, .6), metalness: 0, roughness: 1, specularIntensity: .9, ior: 1.42, aoMapIntensity: 1, envMapIntensity: dark ? 1.15 : .9 }); patchSkin(skin, this.u);
     const gear = new THREE.MeshPhysicalMaterial({ map: t.gc, aoMap: t.go, roughnessMap: t.go, normalMap: t.gn, normalScale: new THREE.Vector2(.75, .75), metalness: 0, roughness: 1, side: THREE.DoubleSide, sheen: .35, sheenRoughness: .4, sheenColor: new THREE.Color(dark ? 0xff6a5a : 0x7fa0ff), clearcoat: .12, clearcoatRoughness: .3 }); patchCloth(gear, this.u);
@@ -92,16 +92,32 @@ export class Fighter {
         if (k === 'hair') o.castShadow = false;
       }
     });
-    this.trimSkin(); this.mat = { skin, gear, hair, eye }; this.initRig(); this.group.scale.setScalar(dark ? .945 : 1); // l'adversaire fait 1,91 m, le joueur 1,83 m
+    if (kick) this.tenirCeinture(); this.trimSkin(); this.mat = { skin, gear, hair, eye }; this.initRig(); this.group.scale.setScalar(dark ? .945 : 1); // l'adversaire fait 1,91 m, le joueur 1,83 m
   }
 
+  /** La ceinture du short reste sur le bassin : les poids de la cuisse s'effacent en montant vers la taille. */
+  tenirCeinture() {
+    const g = this.meshes.gear, A = g.geometry.attributes, I = A.skinIndex, W = A.skinWeight, sq = g.skeleton.bones.map(b => b.name.replace(/[.\s]/g, '')), root = sq.indexOf('root'), cuisse = new Set(sq.map((n, i) => /^upperleg/.test(n) ? i : -1).filter(i => i >= 0)), v = V(), haut = this.info.waist; this.group.updateMatrixWorld(true);
+    for (let i = 0; i < I.count; i++) { g.getVertexPosition(i, v).applyMatrix4(g.matrixWorld); if (v.y < haut - .19 || v.y > haut + .1 || Math.abs(v.x) > .33) continue; const k = THREE.MathUtils.smoothstep(v.y, haut - .17, haut - .055); let pris = 0, r = -1, mince = 0; for (let j = 0; j < 4; j++) { const b = I.getComponent(i, j), w = W.getComponent(i, j); if (cuisse.has(b)) { pris += w * k; W.setComponent(i, j, w * (1 - k)); } if (b === root && w > 0) r = j; if (W.getComponent(i, j) < W.getComponent(i, mince)) mince = j; } if (pris > 0) { if (r < 0) { r = mince; pris += W.getComponent(i, r); W.setComponent(i, r, 0); I.setComponent(i, r, root); } W.setComponent(i, r, W.getComponent(i, r) + pris); } }
+    I.needsUpdate = W.needsUpdate = true;
+  }
   /** Retire la peau cachée par le short : sinon la cuisse avancée passe au travers. */
   trimSkin() {
     const c = this.meshes.skin, g = this.meshes.gear; if (!c || !g) return; const P = c.geometry.attributes.position, G = g.geometry.attributes.position, L = g.geometry.attributes._loose || g.geometry.attributes._LOOSE; if (!L) return;
     this.group.updateMatrixWorld(true); const v = V(), wy = (m, at, i) => m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); let lo = 9, hi = -9;
     for (let i = 0; i < G.count; i++) if (L.getX(i) > .02) { const y = wy(g, G, i).y; if (L.getX(i) > .9 && y < lo) lo = y; if (y > hi) hi = y; }
-    lo += .035; hi -= .03; const hid = new Uint8Array(P.count); for (let i = 0; i < P.count; i++) { wy(c, P, i); hid[i] = v.y > lo && v.y < hi && Math.abs(v.x) < .34 ? 1 : 0; }
+    lo += this.kick ? .16 : .035; hi -= .03; // short court : on garde la cuisse, qui se voit quand la jambe monte
+    if (this.kick) this.rentrerCuisses(c, lo - .16, hi); const hid = new Uint8Array(P.count); for (let i = 0; i < P.count; i++) { wy(c, P, i); hid[i] = v.y > lo && v.y < hi && Math.abs(v.x) < .34 ? 1 : 0; }
     const I = c.geometry.index, out = []; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), d = I.getX(i + 2); if (!(hid[a] && hid[b] && hid[d])) out.push(a, b, d); } this.trimmed = (I.count - out.length) / 3; c.geometry.setIndex(out);
+  }
+
+  /** Sous le short court, la cuisse est un peu plus mince que le modèle, sinon elle perce le tissu quand le genou monte. */
+  rentrerCuisses(c, bas, haut) {
+    const P = c.geometry.attributes.position, v = V(), J = this.info.joints, W = [], lire = i => c.getVertexPosition(i, v).applyMatrix4(c.matrixWorld).clone(); for (let i = 0; i < P.count; i++) W.push(lire(i));
+    // les positions du fichier sont compressées : on retrouve l'échelle et le décalage de chaque axe
+    const ech = ['x', 'z'].map(a => { const g = a === 'x' ? i => P.getX(i) : i => P.getZ(i); let m = 0, M = 0; for (let i = 0; i < P.count; i++) { if (W[i][a] < W[m][a]) m = i; if (W[i][a] > W[M][a]) M = i; } const k = (g(M) - g(m)) / (W[M][a] - W[m][a]); return [k, g(m) - W[m][a] * k]; });
+    for (const s of S2) { const h = J['upperleg01.' + s][0], k = J['lowerleg01.' + s][0], g = s === 'L' ? 1 : -1; for (let i = 0; i < P.count; i++) { const w = W[i]; if (w.x * g < .015 || Math.abs(w.x) > .34 || w.y < bas || w.y > haut) continue; const u = (w.y - k[1]) / (h[1] - k[1]), ax = k[0] + (h[0] - k[0]) * u, az = k[2] + (h[2] - k[2]) * u, r = THREE.MathUtils.smoothstep(w.y, bas + .015, bas + .075) * .17; P.setX(i, (w.x + (ax - w.x) * r) * ech[0][0] + ech[0][1]); P.setZ(i, (w.z + (az - w.z) * r) * ech[1][0] + ech[1][1]); } }
+    P.needsUpdate = true;
   }
 
   initRig() {
@@ -124,7 +140,7 @@ export class Fighter {
     this.pose = this.newPose(); this.blink = 0; this.lookAt = null; this.swayV = V(); this.sway = V(); this.lastHip = V();
   }
   newPose() {
-    const p = { hips: V(0, this.H - .06, 0), hipsQ: Q(), chestQ: Q(), headQ: Q(), jaw: 0, shrug: { L: V(), R: V() }, hand: {}, pole: {}, roll: { L: 0, R: 0 }, foot: {}, footYaw: { L: 0, R: 0 }, heel: { L: 0, R: 0 }, knee: { L: V(0, 0, 1), R: V(0, 0, 1) } };
+    const p = { hips: V(0, this.H - .06, 0), hipsQ: Q(), chestQ: Q(), headQ: Q(), jaw: 0, shrug: { L: V(), R: V() }, hand: {}, pole: {}, roll: { L: 0, R: 0 }, foot: {}, footYaw: { L: 0, R: 0 }, heel: { L: 0, R: 0 }, knee: { L: V(0, 0, 1), R: V(0, 0, 1) }, libre: { L: 0, R: 0 }, back: { L: V(0, 1, 0), R: V(0, 1, 0) }, footQ: { L: Q(), R: Q() } };
     for (const s of S2) { const sg = s === 'L' ? 1 : -1; p.hand[s] = V(sg * .15, this.H + .45, .3); p.pole[s] = V(sg * .4, -1, .1); p.foot[s] = V(sg * .18, this.leg[s].ankle, 0); }
     return p;
   }
@@ -138,6 +154,7 @@ export class Fighter {
   place(k) { const b = this.b[k], P = this.b[b.par]; b.p.copy(b.rp).sub(P.rp).applyQuaternion(P.D).add(P.p); return b; }
 
   solve(dt = .016) {
+    this.suit = 1 - Math.exp(-26 * dt);
     const p = this.pose, b = this.b, root = b.root; root.p.copy(p.hips); root.D.copy(p.hipsQ);
     [['spine05', .12], ['spine04', .34], ['spine03', .56], ['spine02', .8], ['spine01', 1]].forEach(([k, w]) => this.place(k).D.slerpQuaternions(p.hipsQ, p.chestQ, w));
     [['neck01', .38], ['neck02', .72], ['head', 1]].forEach(([k, w]) => this.place(k).D.slerpQuaternions(p.chestQ, p.headQ, w));
@@ -173,7 +190,7 @@ export class Fighter {
     // poignet : le dos du gant vise p.back
     const F1 = this.place('lowerarm01.' + s), bk = _a.copy(A.back).applyQuaternion(qf), want = _b.copy(p.back?.[s] || UP).addScaledVector(f, -(p.back?.[s] || UP).dot(f)); let r = 0;
     if (want.lengthSq() > .01) { want.normalize(); bk.addScaledVector(f, -bk.dot(f)).normalize(); r = Math.atan2(_c.crossVectors(bk, want).dot(f), bk.dot(want)); }
-    r = clamp(r, -1.75, 1.75); const S_ = this['r' + s] = this['r' + s] === undefined ? r : lerp(this['r' + s], r, .35);
+    r = clamp(r, -1.75, 1.75); const S_ = this['r' + s] = this['r' + s] === undefined ? r : lerp(this['r' + s], r, this.suit);
     F1.D.copy(_q.setFromAxisAngle(f, S_ * .25)).multiply(qf); this.place('lowerarm02.' + s).D.copy(_q.setFromAxisAngle(f, S_ * .65)).multiply(qf); this.place('wrist.' + s).D.copy(_q.setFromAxisAngle(f, S_)).multiply(qf);
   }
   solveLeg(s, p) {
@@ -184,7 +201,8 @@ export class Fighter {
     const rel = Q().copy(b.root.D).invert().multiply(qt), sw = Q(), tw = Q(); swingTwist(rel, A.tn, sw, tw); if (tw.w < 0) tw.set(-tw.x, -tw.y, -tw.z, -tw.w);
     h.D.copy(b.root.D).multiply(sw).multiply(_q.slerpQuaternions(ID, tw, .4)); this.place('upperleg02.' + s).D.copy(qt); this.place('lowerleg01.' + s).D.copy(qc);
     const yq = Q().setFromAxisAngle(UP, p.footYaw[s]), F = this.place('lowerleg02.' + s); F.D.copy(qc);
-    const flat = p.footQ?.[s] || yq; this.place('foot.' + s).D.copy(flat).multiply(_q.setFromAxisAngle(RIGHT, p.heel[s])); this.place('toe1-1.' + s).D.copy(flat).multiply(_q.setFromAxisAngle(RIGHT, p.heel[s] * .15));
+    const flat = p.footQ?.[s] || yq, FT = this.place('foot.' + s).D.copy(flat).multiply(_q.setFromAxisAngle(RIGHT, p.heel[s])), TO = this.place('toe1-1.' + s).D; TO.copy(flat).multiply(_q.setFromAxisAngle(RIGHT, p.heel[s] * .15)); const li = clamp(p.libre?.[s] || 0, 0, 1); // pied en l'air : il suit le tibia, pointe tendue
+    if (li > 0) { const pt = Q().copy(qc).multiply(_q.setFromAxisAngle(RIGHT, .62)); FT.slerp(pt, li); TO.slerp(pt.multiply(_q.setFromAxisAngle(RIGHT, .18)), li); }
   }
   solveEye(s, p) {
     const e = this.place('eye.' + s); e.D.copy(p.headQ);

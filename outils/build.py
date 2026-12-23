@@ -1,11 +1,12 @@
-"""Fabrique un boxeur complet : python build.py player|rival  (variables MH_DATA, MPFB_TEX, OUT, RES, STAGE)"""
+"""Fabrique un combattant complet : python build.py player|rival|player_kick|rival_kick  (variables MH_DATA, MPFB_TEX, OUT, RES, STAGE)
+La version _kick est pieds nus, en short court, avec des gants plus petits."""
 import os, sys, math, json, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, bpy, bmesh
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 import mh, geo, fighters, skin
 from geo import ss, g, unit, win
-NAME = sys.argv[1]; OUT = os.environ['OUT']; RES = int(os.environ.get('RES', 2048)); STAGE = os.environ.get('STAGE', 'all'); T0 = time.time()
+TENUE = sys.argv[1]; KICK = TENUE.endswith('_kick'); NAME = TENUE.split('_')[0]; OUT = os.environ['OUT']; RES = int(os.environ.get('RES', 2048)); STAGE = os.environ.get('STAGE', 'all'); T0 = time.time()
 log = lambda *a: print(f'[{NAME} {time.time()-T0:5.1f}s]', *a, flush=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 B = lambda p: np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1)      # MakeHuman -> Blender
@@ -109,7 +110,7 @@ for k, a in dict(m_red=red, m_beard=beard, m_hair=hair, m_brow=brow, m_vein=np.c
 log('corps', len(p))
 
 # ---------- short : tire du collant, evase, puis simulation de tissu
-waist = J['spine04'][0][1] + .018; knee = J['lowerleg01.L'][0][1]; hem = knee + .105 * (1 if NAME == 'player' else 1.1); crotch = J['upperleg01.L'][0][1] - .075
+waist = J['spine04'][0][1] + .018; knee = J['lowerleg01.L'][0][1]; hem = knee + (.245 if KICK else .105) * (1 if NAME == 'player' else 1.1); crotch = J['upperleg01.L'][0][1] - .075
 TI = F['helper-tights']; sh = make('short', TI); arms = vg(sh, [b + s for s in ('.L', '.R') for b in ('upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist')]); kill(sh, arms > .2)
 apply(sh, 'SUBSURF', levels=2, render_levels=2); cut(sh, waist, False); cut(sh, hem, True)
 # un vrai short enjambe les creux : au-dessus de l'entrejambe, chaque tranche suit son enveloppe convexe
@@ -143,7 +144,7 @@ apply(sh, 'SOLIDIFY', thickness=.0016, offset=-1, use_rim=True, use_rim_only=Tru
 
 # ---------- chaussures : meme base, semelle et lacets
 parts = [sh]
-for sg_, s in ((1, 'L'), (-1, 'R')):
+for sg_, s in () if KICK else ((1, 'L'), (-1, 'R')):
     ank, kn = J['foot.' + s][0], J['lowerleg01.' + s][0]; topy = ank[1] + (kn[1] - ank[1]) * .46
     b = make('botte' + s, TI); x = M(co(b)); kill(b, (x[:, 0] * sg_ < .02) | (x[:, 1] > topy + .08)); apply(b, 'SUBSURF', levels=2, render_levels=2); cut(b, topy, False)
     x = M(co(b)); toe = ss(ank[2] + .055, ank[2] + .09, x[:, 2]); smooth(b, .6, 14, toe); smooth(b, .5, 3); x, nx = M(co(b)), M(nr(b))
@@ -191,7 +192,7 @@ GV, GF, GT = geo.glove(.2); BACK = {}
 for sg_, s, c_ in ((1, 'L', 'l'), (-1, 'R', 'r')):
     wr = J['wrist.' + s][0]; ax = unit(wr - J['lowerarm01.' + s][0]); thumb = jt(f'joint-{c_}-finger-2-1') - jt(f'joint-{c_}-finger-5-1'); lat = unit(thumb - ax * (thumb @ ax)); bk = np.cross(ax, lat); mid = jt(f'joint-{c_}-finger-3-1'); palm_n = jt(f'joint-{c_}-finger-3-3') - mid
     if bk @ palm_n > 0: bk = -bk                              # le dos est a l'oppose des doigts replies
-    BACK[s] = list(map(float, bk)); sc_ = 1.0 if NAME == 'player' else 1.05; P = wr + (GV[:, :1] * ax + GV[:, 1:2] * lat + GV[:, 2:] * bk) * sc_; det = np.linalg.det(np.stack([ax, lat, bk])); gl = raw('gant' + s, B(P), (GF if det > 0 else GF[:, ::-1]).tolist(), 'wrist.' + s)
+    BACK[s] = list(map(float, bk)); sc_ = (1.0 if NAME == 'player' else 1.05) * (.90 if KICK else 1); P = wr + (GV[:, :1] * ax + GV[:, 1:2] * lat + GV[:, 2:] * bk) * sc_; det = np.linalg.det(np.stack([ax, lat, bk])); gl = raw('gant' + s, B(P), (GF if det > 0 else GF[:, ::-1]).tolist(), 'wrist.' + s)
     attr(gl, 'g_mat', np.where(GT == 1, 5., np.where(GT == 2, 6., np.where(GT == 3, 7., 4.)))); attr(gl, 'g_d', GV[:, 0]); attr(gl, 'g_t', GV[:, 2]); apply(gl, 'DECIMATE', ratio=13000 / len(GF)); parts.append(gl)
 log('gants')
 
@@ -199,7 +200,7 @@ log('gants')
 x = M(co(body)); dead = np.zeros(len(x), bool)
 for s in 'LR':
     wr = J['wrist.' + s][0]; ax = unit(wr - J['lowerarm01.' + s][0]); dead |= (((x - wr) @ ax) > -.012) & (np.linalg.norm(x - wr, axis=1) < .3)
-    topy = J['foot.' + s][0][1] + (J['lowerleg01.' + s][0][1] - J['foot.' + s][0][1]) * .46; dead |= (x[:, 1] < topy - .035)
+    topy = J['foot.' + s][0][1] + (J['lowerleg01.' + s][0][1] - J['foot.' + s][0][1]) * .46; dead |= (x[:, 1] < topy - .035) & (not KICK)
 dead |= (x[:, 1] < waist - .06) & (x[:, 1] > hem + .13) & (arm < .3); kill(body, dead)
 
 # ---------- yeux
@@ -239,7 +240,7 @@ for c_ in 'lr':
 HS.append((np.array(LV), unit(np.array(LN)), np.array(LT), np.array(LS)))
 o = 0; PV, PN, PT, PS = [], [], [], []
 for V, N, T, Sh in HS: PV.append(V); PN.append(N); PT.append(T + o); PS.append(Sh); o += len(V)
-PV, PN, PT, PS = map(np.concatenate, (PV, PN, PT, PS)); hr = raw('poils', B(PV), PT.tolist()); attr(hr, '_SHADE', PS); np.save(f'{OUT}/{NAME}_hn.npy', PN)
+PV, PN, PT, PS = map(np.concatenate, (PV, PN, PT, PS)); hr = raw('poils', B(PV), PT.tolist()); attr(hr, '_SHADE', PS); np.save(f'{OUT}/{TENUE}_hn.npy', PN)
 hd = hr.vertex_groups.new(name='head'); jk = hr.vertex_groups.new(name='jaw'); jwv = ga  # la barbe suit la machoire
 tr = BVHTree.FromPolygons([tuple(k) for k in x], [k.vertices[:] for k in body.data.polygons]); jv = vg(body, ['jaw']); 
 for i in range(0, len(PV)):
@@ -270,6 +271,6 @@ for o_ in [body, gear, hr] + eyes:
         if q_.name.startswith('_'): o_.vertex_groups.remove(q_)
     sel(o_); bpy.ops.object.vertex_group_limit_total(limit=4) if len(o_.vertex_groups) > 1 else None; bpy.ops.object.vertex_group_normalize_all(lock_active=False) if len(o_.vertex_groups) > 1 else None
     m = o_.modifiers.new('sq', 'ARMATURE'); m.object = ar; o_.parent = ar
-skin.materials(NAME, body, gear, hr, eyes, os.environ['MPFB_TEX'], OUT)
-bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{NAME}.blend'); log('enregistre')
-json.dump({'height': float(x[:, 1].max()), 'eye': list(map(float, E['l'])), 'back': BACK, 'parent': {k: (up(par[k]) if par[k] else None) for k in KEEP}, 'waist': float(waist), 'joints': {k: [list(map(float, J[k][0])), list(map(float, J[k][1]))] for k in KEEP}}, open(f'{OUT}/{NAME}.json', 'w'))
+skin.materials(NAME, body, gear, hr, eyes, os.environ['MPFB_TEX'], OUT, TENUE)
+bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{TENUE}.blend'); log('enregistre')
+json.dump({'height': float(x[:, 1].max()), 'eye': list(map(float, E['l'])), 'back': BACK, 'parent': {k: (up(par[k]) if par[k] else None) for k in KEEP}, 'waist': float(waist), 'joints': {k: [list(map(float, J[k][0])), list(map(float, J[k][1]))] for k in KEEP}}, open(f'{OUT}/{TENUE}.json', 'w'))

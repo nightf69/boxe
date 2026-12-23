@@ -1,15 +1,23 @@
-# Boxe
+# Boxe et kickboxing
 
-Un jeu de boxe dans le navigateur. Une caméra te filme, le jeu lit tes gestes et ton boxeur les fait. Trois rounds de 90 secondes contre un adversaire à trois niveaux.
+Un jeu de combat dans le navigateur, en kickboxing ou en boxe. Une caméra te filme, le jeu lit tes gestes et ton combattant les fait. Trois rounds de 90 secondes contre un adversaire à trois niveaux.
 
 ## Jouer sur la télé
 
 1. Branche le PC à la télé en HDMI et ouvre https://nightf69.github.io/boxe/ dans Chrome ou Edge.
-2. Choisis la caméra du PC, ou le téléphone : dans ce cas, scanne le code affiché à l'écran.
-3. Place-toi à deux ou trois mètres de la caméra, visible de la tête aux hanches, avec une lumière devant toi.
+2. Choisis la discipline, puis la caméra du PC, ou le téléphone : dans ce cas, scanne le code affiché à l'écran.
+3. Place-toi à deux ou trois mètres de la caméra, visible de la tête aux hanches, avec une lumière devant toi. En kickboxing, compte plutôt trois mètres : tes pieds doivent entrer dans l'image, et il faut la place de faire un tour sur toi-même.
 4. Suis l'échauffement. Lève les deux bras pour le passer.
 
 Bouge la souris pour voir le bouton plein écran, à droite, ou appuie sur F11.
+
+## Le kickboxing
+
+Les coups de poing restent les mêmes. S'y ajoutent le low kick, le middle kick, le high kick, le coup de genou et le poing retourné : un tour complet, dos à l'écran, et le bras sort par derrière. Le low kick entame la jambe de l'adversaire (la barre bleue sous le souffle) ; il boite, prépare ses coups plus lentement et ses coups de pied faiblissent. Contre un low kick, lève le genou pour parer du tibia. Contre un poing retourné ou un high kick, baisse-toi.
+
+Le combat reste debout : pas de projection ni de sol.
+
+Au clavier : R et U pour les low kicks, E et I pour les middle kicks (avec Maj, high kick), S et L pour les genoux, G et H pour le poing retourné, flèche du haut pour parer du tibia.
 
 ## Les gestes
 
@@ -25,13 +33,17 @@ Pour jouer sur tes propres morceaux, remplace `sons/round1.mp3`, `round2.mp3`, `
 
 ## Ce que voit la caméra
 
-L'image reste dans l'appareil qui filme. Avec le téléphone, seules les positions de treize points du corps partent vers le PC, en liaison directe. Le service public de PeerJS met les deux appareils en relation au départ. S'il ne répond pas, il reste la caméra du PC.
+L'image reste dans l'appareil qui filme. Avec le téléphone, seules les positions de dix-sept points du corps partent vers le PC, en liaison directe. Le service public de PeerJS met les deux appareils en relation au départ. S'il ne répond pas, il reste la caméra du PC.
 
 ## Précision de la lecture
 
 Les essais ont été faits avec un boxeur 3D filmé par une caméra virtuelle et lu par MediaPipe, pas avec une personne. Sur 262 coups que le réseau n'avait jamais vus, il en a repéré 250 et bien nommé 241. Avec une caméra deux fois plus lente : 244 et 227. Les coups au corps sont les plus difficiles à distinguer des coups à la tête. Vingt lectures par seconde ou plus donnent un jeu net ; le nombre s'affiche pendant l'échauffement.
 
+Pour les jambes, l'essai porte sur 80 secondes de combat simulé, soit 46 coups de pied, coups de genou et poings retournés : 45 repérés, 42 bien nommés, et 4 coups de poing comptés à tort. Un low kick lancé genou haut peut passer pour un coup de genou. Ces chiffres aussi viennent du boxeur 3D ; aucune personne n'a encore servi de test.
+
 ## Réglages dans l'adresse
+
+`?sport=kick` ou `?sport=boxe` choisit la discipline.
 
 `?qualite=haute`, `moyenne` ou `basse` fixe la qualité d'image. Sans ce réglage, le jeu part en haute, baisse la définition si le PC peine, puis propose une qualité plus basse au lancement suivant.
 
@@ -49,12 +61,12 @@ Puis ouvre http://localhost:8000. La caméra du téléphone exige une adresse en
 
 ## Le code
 
-`js/main.js` tient les écrans et la boucle. `scene.js` contient le ring, la lumière et le public ; `fighter.js` et `anim.js`, le boxeur et ses mouvements ; `combat.js`, les règles et l'adversaire. `pose.js` ouvre la caméra, `detect.js` transforme les points du corps en garde, esquives et coups, avec un petit réseau de neurones (`traits.js`, `reseau.js`, `modeles/coups.json`). `lien.js` relie le téléphone.
+`js/main.js` tient les écrans et la boucle. `scene.js` contient le ring, la lumière et le public ; `fighter.js` et `anim.js`, le boxeur et ses mouvements ; `combat.js`, les règles et l'adversaire. `jambes.js` anime les appuis, les coups de jambe et le poing retourné ; `detect-jambes.js` les lit à la caméra ; `protections.js` pose les protège-tibias ; `outils-anim.js` lisse les mouvements. `pose.js` ouvre la caméra, `detect.js` transforme les points du corps en garde, esquives et coups, avec un petit réseau de neurones (`traits.js`, `reseau.js`, `modeles/coups.json`). `lien.js` relie le téléphone.
 
 `outils/` contient les scripts qui ont fabriqué les boxeurs et entraîné ce réseau. Le jeu n'en a pas besoin.
 
 ## Sources
 
-Le corps des boxeurs part du maillage de base de MakeHuman et des masques de peau de MPFB, tous deux en CC0. Musiques, coups et public viennent d'enregistrements CC0 dont la liste est dans `sons/SOURCES.md`. Muscles, gants, short, chaussures et textures sont faits par les scripts de `outils/`.
+Le corps des boxeurs part du maillage de base de MakeHuman et des masques de peau de MPFB, tous deux en CC0. Musiques, coups et public viennent d'enregistrements CC0 dont la liste est dans `sons/SOURCES.md`. Muscles, gants, short, chaussures, protège-tibias et textures sont faits par les scripts de `outils/`.
 
 Bibliothèques incluses dans `vendor/` : Three.js (MIT), MediaPipe Tasks Vision et ses modèles de pose (Apache 2.0), PeerJS (MIT), qrcode-generator de Kazuhiko Arase (MIT). Polices : Barlow et Big Shoulders Display (SIL Open Font License 1.1).
