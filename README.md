@@ -11,6 +11,14 @@ Un jeu de combat dans le navigateur, en kickboxing ou en boxe. Une caméra te fi
 
 Bouge la souris pour voir le bouton plein écran, à droite, ou appuie sur F11.
 
+## Le Geyser
+
+Plie les genoux, puis saute en lançant un uppercut : ton combattant s'accroupit, bondit à près de 40 cm et monte le poing sous le menton dans un jet d'eau. C'est le coup le plus fort du jeu (20 points de dégâts de base, contre 16 pour le high kick) et il décolle l'adversaire du tapis. Il coûte 14 points de souffle, plus du double d'un uppercut, et si l'adversaire l'esquive, il contre aussitôt. Il existe en boxe comme en kickboxing.
+
+En difficile, l'adversaire le lance aussi. Penche-toi sur le côté : il reste ouvert plus d'une seconde.
+
+Au clavier : V pour le bras gauche, B pour le bras droit.
+
 ## Le kickboxing
 
 Les coups de poing restent les mêmes. S'y ajoutent le low kick, le middle kick, le high kick, le coup de genou et le poing retourné : un tour complet, dos à l'écran, et le bras sort par derrière. Le low kick entame la jambe de l'adversaire (la barre bleue sous le souffle) ; il boite, prépare ses coups plus lentement et ses coups de pied faiblissent. Contre un low kick, lève le genou pour parer du tibia. Contre un poing retourné ou un high kick, baisse-toi.
@@ -41,6 +49,8 @@ Les essais ont été faits avec un boxeur 3D filmé par une caméra virtuelle et
 
 Pour les jambes, l'essai porte sur 80 secondes de combat simulé, soit 46 coups de pied, coups de genou et poings retournés : 45 repérés, 42 bien nommés, et 4 coups de poing comptés à tort. Un low kick lancé genou haut peut passer pour un coup de genou. Ces chiffres aussi viennent du boxeur 3D ; aucune personne n'a encore servi de test.
 
+Pour le Geyser, 92 secondes simulées en kickboxing : 22 sauts, 22 repérés, 20 nommés Geyser du bon bras. Le jeu le reconnaît à la montée du corps entier, donc un uppercut lancé en se relevant d'une esquive reste un uppercut (7 sur 7).
+
 ## Réglages dans l'adresse
 
 `?sport=kick` ou `?sport=boxe` choisit la discipline.
@@ -61,7 +71,7 @@ Puis ouvre http://localhost:8000. La caméra du téléphone exige une adresse en
 
 ## Le code
 
-`js/main.js` tient les écrans et la boucle. `scene.js` contient le ring, la lumière et le public ; `fighter.js` et `anim.js`, le boxeur et ses mouvements ; `combat.js`, les règles et l'adversaire. `jambes.js` anime les appuis, les coups de jambe et le poing retourné ; `detect-jambes.js` les lit à la caméra ; `protections.js` pose les protège-tibias ; `outils-anim.js` lisse les mouvements. `pose.js` ouvre la caméra, `detect.js` transforme les points du corps en garde, esquives et coups, avec un petit réseau de neurones (`traits.js`, `reseau.js`, `modeles/coups.json`). `lien.js` relie le téléphone.
+`js/main.js` tient les écrans et la boucle. `scene.js` contient le ring, la lumière et le public ; `fighter.js` et `anim.js`, le boxeur et ses mouvements ; `combat.js`, les règles et l'adversaire. `geyser.js` anime le saut, le Geyser et l'adversaire soulevé. `jambes.js` anime les appuis, les coups de jambe et le poing retourné ; `detect-jambes.js` les lit à la caméra ; `protections.js` pose les protège-tibias ; `outils-anim.js` lisse les mouvements. `pose.js` ouvre la caméra, `detect.js` transforme les points du corps en garde, esquives et coups, avec un petit réseau de neurones (`traits.js`, `reseau.js`, `modeles/coups.json`). `lien.js` relie le téléphone.
 
 `outils/` contient les scripts qui ont fabriqué les boxeurs et entraîné ce réseau. Le jeu n'en a pas besoin.
 

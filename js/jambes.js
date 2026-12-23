@@ -21,7 +21,7 @@ export class Appuis {
       const w = W[s] = m.localToWorld(o.foot[s].clone()); let F = this.p[s]; if (!F || Math.hypot(F.x - w.x, F.z - w.z) > .8) F = this.p[s] = { x: w.x, z: w.z, yaw: B.yaw, u: 1 };
       if (F.u < 1) { enVol = true; continue; } const e = Math.hypot(F.x - w.x, F.z - w.z) + Math.abs(F.yaw - B.yaw) * .22; if (e > ecart) { ecart = e; pire = s; }
     }
-    if (!enVol && ecart > .075 && !(B.p && B.p.T.jambe) && B.tib.x < .1) { const F = this.p[pire]; Object.assign(F, { u: 0, x0: F.x, z0: F.z, y0: F.yaw, d: clamp(.25 - ecart * .3, .15, .24), h: clamp(.02 + ecart * .16, .025, .06) }); }
+    if (!enVol && ecart > .075 && !B.air && !(B.p && (B.p.T.jambe || B.p.T.saut)) && B.tib.x < .1) { const F = this.p[pire]; Object.assign(F, { u: 0, x0: F.x, z0: F.z, y0: F.yaw, d: clamp(.25 - ecart * .3, .15, .24), h: clamp(.02 + ecart * .16, .025, .06) }); }
     let mx = 0, mz = 0;
     for (const s of S2) {
       const F = this.p[s], w = W[s]; let leve = 0; if (F.u < 1) { F.u = Math.min(1, F.u + dt / F.d); const e = ss(0, 1, F.u); F.x = lerp(F.x0, w.x + bouge.x * .10, e); F.z = lerp(F.z0, w.z + bouge.z * .10, e); F.yaw = lerp(F.y0, B.yaw, e); leve = Math.sin(Math.PI * F.u); }

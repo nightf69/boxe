@@ -5,9 +5,9 @@ const COTES = { L: [25, 27], R: [26, 28] };
 export class Jambes {
   /** on({ side, type, force }) : low, middle, high, genou, retourne. */
   constructor(on) { this.on = on; this.S = { depart: .20, genou: .45, genouLat: .35, middle: 1.12, high: .60, tour: 2.15 }; this.vider(); }
-  vider() { this.r = null; this.U = 0; this.m = { L: null, R: null }; this.der = -9; this.leve = 0; this.pied = 0; this.tourT = -9; this.tour = 0; this.yaw = null; this.dos = 0; this.vues = 0; this.larg = 0; this.base = 0; this.av = null; }
+  vider() { this.r = null; this.U = 0; this.m = { L: null, R: null }; this.der = -9; this.leve = 0; this.pied = 0; this.sol = 0; this.envol = 0; this.sautT = -9; this.tourT = -9; this.tour = 0; this.yaw = null; this.dos = 0; this.vues = 0; this.larg = 0; this.base = 0; this.av = null; }
   /** Vrai quand les bras ne doivent pas être lus comme des coups de poing. */
-  occupe(t) { return !!(this.m.L || this.m.R) && this.pied > .12 || t - this.der < .38 || t - this.tourT < .75 || Math.abs(this.tour) > 1.35 || (this.larg < .46 && Math.abs(this.tour - this.base) > .6); }
+  occupe(t) { return !!(this.m.L || this.m.R) && (this.sol > .16 || this.pied > .40) || t - this.der < .38 || t - this.tourT < .75 || Math.abs(this.tour) > 1.35 || (this.larg < .46 && Math.abs(this.tour - this.base) > .6); }
   lire(lm, wl, asp, t) {
     const q = i => [lm[i].x * asp, -lm[i].y], vis = i => lm[i] ? lm[i].visibility ?? 1 : 0, eg = q(11), ed = q(12), hg = q(23), hd = q(24), mx = (hg[0] + hd[0]) / 2, my = (hg[1] + hd[1]) / 2, tor = Math.hypot((eg[0] + ed[0]) / 2 - mx, (eg[1] + ed[1]) / 2 - my);
     const dt = this.av ? t - this.av.t : 0; if (this.av && (dt > .4 || dt <= 0)) this.vider(); const pas = clamp(dt || .033, .008, .12); if (!this.U) this.U = tor; this.U += (Math.max(tor, this.U * .8) - this.U) * (1 - Math.exp(-pas * .8)); const U = this.U || .2;
@@ -16,13 +16,15 @@ export class Jambes {
     const c = { t, my, mx }; if (!lm[25] || !lm[26] || !lm[27] || !lm[28] || Math.min(vis(25), vis(26)) < .3) { this.av = c; this.leve = 0; return; }
     for (const s of ['L', 'R']) { const k = q(COTES[s][0]), a = q(COTES[s][1]); c[s] = { kx: k[0], ky: k[1], ax: a[0], ay: a[1] }; }
     if (!this.r) { this.r = { my, L: { ...c.L, hx: mx }, R: { ...c.R, hx: mx } }; this.av = c; return; }
-    let haut = 0, pied = 0; const e = {}; for (const s of ['L', 'R']) { const p = c[s], r = this.r[s], v = this.av[s] || p, d = e[s] = { dk: (p.ky - r.ky) / U, da: (p.ay - r.ay) / U, lat: Math.abs((p.ax - mx) - (r.ax - r.hx)) / U, tib: (p.ky - p.ay) / U, ah: (p.ay - my) / U, v: Math.hypot(p.ax - v.ax, p.ay - v.ay, p.kx - v.kx, p.ky - v.ky) / U / pas }; haut = Math.max(haut, Math.min(d.dk * 1.4, d.dk + .1)); pied = Math.max(pied, d.dk, d.da); }
-    this.leve = haut; this.pied = pied; this.e = e;
+    let haut = 0, pied = 0, sol = 0; const e = {}; for (const s of ['L', 'R']) { const p = c[s], r = this.r[s], v = this.av[s] || p, d = e[s] = { dk: (p.ky - r.ky) / U, da: (p.ay - r.ay) / U, lat: Math.abs((p.ax - mx) - (r.ax - r.hx)) / U, tib: (p.ky - p.ay) / U, ah: (p.ay - my) / U, v: Math.hypot(p.ax - v.ax, p.ay - v.ay, p.kx - v.kx, p.ky - v.ky) / U / pas }; haut = Math.max(haut, Math.min(d.dk * 1.4, d.dk + .1)); pied = Math.max(pied, d.dk, d.da); sol = Math.max(sol, d.da); }
+    // les deux pieds montent ensemble : c'est un saut, pas un coup de pied
+    this.envol = Math.min(e.L.da, e.R.da); if (this.envol > .10 && this.envol > .42 * sol) { this.sautT = t; this.m.L = this.m.R = null; }
+    this.leve = t - this.sautT < .35 ? 0 : haut; this.pied = pied; this.sol = sol; this.e = e;
     // position de repos : elle suit le joueur quand ses deux pieds sont posés
     const calme = Math.max(e.L.v, e.R.v) < 1.6 && !this.m.L && !this.m.R; for (const s of ['L', 'R']) { const r = this.r[s], p = c[s], k = 1 - Math.exp(-pas * (calme ? 5 : e[s].dk < .12 && e[s].da < .12 ? 1.2 : .25)); r.kx += (p.kx - r.kx) * k; r.ky += (p.ky - r.ky) * k; r.ax += (p.ax - r.ax) * k; r.ay += (p.ay - r.ay) * k; r.hx += (mx - r.hx) * k; }
     this.av = c; const tourne = Math.abs(this.tour) > 1.35 || t - this.tourT < .75;
     for (const s of ['L', 'R']) {
-      const d = e[s], S = this.S; let m = this.m[s]; if (tourne) { this.m[s] = null; continue; }
+      const d = e[s], S = this.S; let m = this.m[s]; if (tourne || t - this.sautT < .35) { this.m[s] = null; continue; }
       if (!m) { if (t - this.der < .30 || this.m[s === 'L' ? 'R' : 'L'] || Math.max(d.dk, d.da) < S.depart || d.v < .9) continue; m = this.m[s] = { t, dk: 0, da: 0, lat: 0, ah: -9, tib: 9, M: 0, v: 0, tp: t, dit: false }; }
       m.dk = Math.max(m.dk, d.dk); m.lat = Math.max(m.lat, d.lat); m.v = Math.max(m.v, d.v); if (d.da > m.da) { m.da = d.da; m.ah = d.ah; m.tib = d.tib; } const M = d.dk + d.da + d.lat; if (M > m.M + .03) { m.M = M; m.tp = t; }
       if (!m.dit && ((t > m.tp && t - m.t > .05) || t - m.t > .26)) { const type = this.nommer(m); if (type) { m.dit = true; this.der = t; this.on({ side: s, type, force: clamp(.72 + m.v * .035, .75, 1.35) }); } else if (t - m.t > .5) this.m[s] = null; }

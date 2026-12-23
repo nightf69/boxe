@@ -3,19 +3,21 @@ import * as THREE from 'three';
 import { euler, S2 } from './fighter.js';
 import { V, ss, sgn, other, Spring3, Suiveur, Raccord } from './outils-anim.js';
 import { Appuis, parer, coupDeJambe, retourner } from './jambes.js';
+import { jaillir, voler, pendre } from './geyser.js';
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 
 export const TYPES = { // durées en secondes ; dg = dégâts de base
   jab: { wind: .05, strike: .10, hold: .035, rec: .20, yaw: .34, step: .10, dg: 5 }, direct: { wind: .07, strike: .12, hold: .045, rec: .27, yaw: .95, step: .13, dg: 9 },
   crochet: { wind: .08, strike: .13, hold: .04, rec: .27, yaw: 1.0, step: .09, dg: 10 }, uppercut: { wind: .09, strike: .13, hold: .05, rec: .29, yaw: .72, step: .10, dg: 11 },
   low: { wind: .10, strike: .19, hold: .05, rec: .40, dg: 9, jambe: true }, middle: { wind: .11, strike: .21, hold: .05, rec: .43, dg: 12, jambe: true }, high: { wind: .12, strike: .23, hold: .05, rec: .47, dg: 16, jambe: true },
-  genou: { wind: .10, strike: .19, hold: .06, rec: .38, dg: 13, jambe: true }, retourne: { wind: .13, strike: .33, hold: .05, rec: .36, dg: 15, tour: true } };
-export const ZONES = { low: 'jambe', middle: 'corps', high: 'tete', genou: 'corps', retourne: 'tete' };
+  genou: { wind: .10, strike: .19, hold: .06, rec: .38, dg: 13, jambe: true }, retourne: { wind: .13, strike: .33, hold: .05, rec: .36, dg: 15, tour: true },
+  geyser: { wind: .16, strike: .21, hold: .22, rec: .50, dg: 20, saut: true } };
+export const ZONES = { low: 'jambe', middle: 'corps', high: 'tete', genou: 'corps', retourne: 'tete', geyser: 'tete' };
 
 export class Boxer {
   constructor(f, opt = {}) {
     this.f = f; this.lead = 'L'; this.t = Math.random() * 9; this.pos = V(); this.yaw = 0; this.opp = null; this.isPlayer = !!opt.player; this.bounce = opt.player ? .5 : 1;
-    this.pieds = false; this.head = new Spring3(180, 16); this.chest = new Spring3(130, 14); this.kick = new Spring3(85, 14); this.jambes = { L: new Spring3(120, 15), R: new Spring3(120, 15) }; this.tib = new Suiveur(20); this.tibT = 0; this.boite = 0; this.appuis = new Appuis(); this.raccord = new Raccord(); this.tour = 0; this.dec = V(); this.reste = 0; this.decR = V(); this.velM = V(); this.cov = new Suiveur(22); this.slX = new Suiveur(19); this.slY = new Suiveur(19); this.lis = {}; this.cover = 0; this.coverT = 0; this.slip = V(); this.slipT = V(); this.p = null; this.state = 'garde'; this.st = 0; this.track = null; this.tw = 0; this.fatigue = 0; this.blinkT = 1; this.swell = 0; this.vel = V(); this.last = V(); this.jaw = 0;
+    this.pieds = false; this.head = new Spring3(180, 16); this.chest = new Spring3(130, 14); this.kick = new Spring3(85, 14); this.jambes = { L: new Spring3(120, 15), R: new Spring3(120, 15) }; this.tib = new Suiveur(20); this.tibT = 0; this.boite = 0; this.appuis = new Appuis(); this.raccord = new Raccord(); this.tour = 0; this.air = 0; this.airV = 0; this.dec = V(); this.reste = 0; this.decR = V(); this.velM = V(); this.cov = new Suiveur(22); this.slX = new Suiveur(19); this.slY = new Suiveur(19); this.lis = {}; this.cover = 0; this.coverT = 0; this.slip = V(); this.slipT = V(); this.p = null; this.state = 'garde'; this.st = 0; this.track = null; this.tw = 0; this.fatigue = 0; this.blinkT = 1; this.swell = 0; this.vel = V(); this.last = V(); this.jaw = 0;
     this.eyeY = f.info.eye[1] - .075; this.A = this.blank(); this.B = this.blank(); this.dance = 0;
   }
   blank() { return this.f.newPose(); }
@@ -54,10 +56,10 @@ export class Boxer {
 
   /** Lance un coup. zone : tete | corps. tele = durée d'annonce (adversaire). */
   punch(side, type, zone, { tele = 0, power = 1, onContact = null, quick = false, lock = false } = {}) {
-    const M = TYPES[type], T = !quick ? M : M.jambe ? { ...M, wind: .035, strike: M.strike * .78 } : M.tour ? { ...M, wind: .10, strike: .27 } : { ...M, wind: .012, strike: .105 }, from = this.p && this.p.side === side ? this.p.cur?.clone() : null;
+    const M = TYPES[type], T = !quick ? M : M.jambe ? { ...M, wind: .035, strike: M.strike * .78 } : M.tour ? { ...M, wind: .10, strike: .27 } : M.saut ? { ...M, wind: .09 } : { ...M, wind: .012, strike: .105 }, from = this.p && this.p.side === side ? this.p.cur?.clone() : null;
     if (this.tour) { this.reste = Math.atan2(Math.sin(this.tour + this.reste), Math.cos(this.tour + this.reste)); this.decR.add(this.dec); this.tour = 0; this.dec.set(0, 0, 0); } // un tour pas tout à fait fini se termine pendant le coup suivant
-    if (this.p || M.tour || this.reste) this.raccord.couper(); // enchaînement : l'autre bras revient sans saut
-    this.p = { side, type, zone, T, tele, power, onContact, lock, t: 0, from: M.jambe || M.tour ? null : from, cur: null, done: false, phase: 0, wind: tele ? tele : T.wind, k: 0 }; return this.p;
+    if (this.p || M.tour || M.saut || this.reste) this.raccord.couper(); // enchaînement : l'autre bras revient sans saut
+    this.p = { side, type, zone, T, tele, power, onContact, lock, t: 0, from: M.jambe || M.tour || M.saut ? null : from, cur: null, done: false, phase: 0, wind: tele ? tele : T.wind, k: 0 }; return this.p;
   }
   /** Vrai si ce coup se donne avec la jambe. */
   TJ(type) { return !!TYPES[type].jambe; }
@@ -70,6 +72,7 @@ export class Boxer {
     if (type === 'genou') { const l = this.f.group.worldToLocal(o.f.world('spine04', w)); return l.add(V(g * .03, .0, -.185)); }
     if (type === 'high') { const l = this.f.group.worldToLocal(o.f.headCenter(w)); if (o.cover > .5) l.x += g * .10; return l.add(V(g * .10, -.04, -.02)); }
     if (type === 'retourne') { const l = this.f.group.worldToLocal(o.f.headCenter(w)); const d = V(l.x, 0, l.z).normalize(); return l.addScaledVector(d, -.17).add(V(0, -.11, .05)); }
+    if (type === 'geyser') { const l = this.f.group.worldToLocal(o.f.headCenter(w)); return l.add(V(g * .02, -.17, -.13)); }
     if (zone === 'tete') { o.f.headCenter(w); w.y -= .015; } else { o.f.world('spine02', w); w.y -= .015; }
     const l = this.f.group.worldToLocal(w), side_ = type === 'crochet' ? 1 : 0, up = type === 'uppercut' ? 1 : 0;
     if (zone === 'tete') { if (side_) l.add(V(g * (side === this.lead ? .14 : .21), -.05, -.10)); else if (up) l.add(V(g * .03, -.23, -.12)); else l.add(V(0, -.03, 0)); } else { if (side_) l.add(V(g * .27, -.02, -.10)); else if (up) l.add(V(g * .06, -.16, -.20)); else l.add(V(g * .03, -.02, -.06)); }
@@ -82,15 +85,15 @@ export class Boxer {
   }
   applyPunch(o, dt) {
     const p = this.p; if (!p) return; const T = p.T, s = p.side, g = sgn(s), O = other(s), lead = s === this.lead; p.t += dt; const G = o.hand[s].clone(), t = p.t; let wind = 0, k = 0, kb = 0, rec = 0, u = 0, suivi = 0, prise = 0;
-    if (!p.base && !T.jambe) p.base = p.from || G.clone();
+    if (!p.base && !T.jambe && !T.saut) p.base = p.from || G.clone();
     // k : la main ou le pied ; kb : les hanches et le buste, qui partent avant et reviennent après
     if (t < p.wind) { u = t / p.wind; wind = p.tele ? ss(0, .75, u) : ss(0, 1, u); p.phase = 0; prise = wind * .7; }
     else if (t < p.wind + T.strike) { u = (t - p.wind) / T.strike; k = Math.pow(u, T.jambe ? 1.35 : 1.55); kb = T.jambe ? ss(-.15, 1, u) * u ** .3 : lerp(ss(-.12, 1, u) * Math.min(1, u * 8), u, .3); wind = 1 - ss(0, .75, u); p.phase = 1; prise = .7 + .3 * u; }
     else if (t < p.wind + T.strike + T.hold) { u = (t - p.wind - T.strike) / T.hold; k = 1; kb = 1 + .05 * Math.sin(u * Math.PI / 2); suivi = Math.sin(u * Math.PI / 2); p.phase = 2; prise = 1; }
     else { u = (t - p.wind - T.strike - T.hold) / T.rec; if (u >= 1) { if (T.tour) { this.tour = 0; this.dec.set(0, 0, 0); this.placer(); } this.p = null; return; } rec = 1; p.phase = 3; k = 1 - ss(-.06, T.jambe ? 1 : .88, u) * (1 + .0) ; if (u < 1e-3) k = 1; kb = 1.05 * (1 - ss(0, 1, u)); suivi = 1 - ss(0, .5, u); prise = 1 - ss(0, .45, u); }
-    if (T.jambe || T.tour) {
+    if (T.jambe || T.tour || T.saut) {
       if (!p.done && (p.k > .985 || t >= p.wind + T.strike + T.hold)) { p.done = true; p.onContact && p.onContact(p); if (this.p !== p) return; }
-      const h = { dt, k, kb, wind, rec, u, suivi, prise }; (T.tour ? retourner : coupDeJambe)(this, o, p, h); p.k = k; return;
+      const h = { dt, k, kb, wind, rec, u, suivi, prise }; (T.tour ? retourner : T.saut ? jaillir : coupDeJambe)(this, o, p, h); p.k = k; return;
     }
     if (k > 0 && !rec && (!p.lock || !p.aim)) p.aim = this.aim(p.zone, s, p.type);
     if (!p.done && (p.k > .985 || t >= p.wind + T.strike + T.hold)) { // la pose affichée est arrivée au bout
@@ -123,7 +126,7 @@ export class Boxer {
   blockHit(dir, power) { this.chest.push(V(-1.2, dir.x * 1.8, 0).multiplyScalar(power)); this.head.push(V(-1.3, dir.x * 1.2, 0).multiplyScalar(power)); this.kick.push(V(0, 0, dir.z * .5).multiplyScalar(power)); }
 
   /** Pose le boxeur dans le ring, avec le tour sur lui-même du poing retourné. */
-  placer() { const m = this.f.group; m.position.copy(this.pos).add(this.dec).add(this.decR); m.rotation.y = this.yaw + this.tour + this.reste; m.updateMatrixWorld(true); }
+  placer() { const m = this.f.group; m.position.copy(this.pos).add(this.dec).add(this.decR); m.position.y += this.air; m.rotation.y = this.yaw + this.tour + this.reste; m.updateMatrixWorld(true); }
   /** Endroit de l'impact, repère monde. */
   impact(p) { const f = this.f; if (p.type === 'genou') return f.world('lowerleg01.' + p.side); if (p.T.jambe) return f.world('lowerleg01.' + p.side).lerp(f.world('foot.' + p.side), .62); return f.glove(p.side); }
 
@@ -133,9 +136,9 @@ export class Boxer {
     // tour interrompu : il finit sa rotation au lieu de revenir d'un coup
     if (this.tour && !(this.p && this.p.T.tour)) { const but = Math.sign(this.tour) * Math.PI * 2, r = 1 - Math.exp(-9 * dt); this.tour += (but - this.tour) * r; this.dec.multiplyScalar(1 - r); if (Math.abs(but - this.tour) < .015) { this.tour = 0; this.dec.set(0, 0, 0); } }
     if (this.reste) { const e = Math.exp(-11 * dt); this.reste *= e; this.decR.multiplyScalar(e); if (Math.abs(this.reste) < .004) { this.reste = 0; this.decR.set(0, 0, 0); } }
-    this.placer();
+    voler(this, dt); this.placer();
     const A = this.A, B = this.B, st = this.st;
-    if (this.state === 'garde') { this.stance(A); if (this.tour || (this.p && this.p.T.tour)) this.appuis.p = {}; else this.appuis.poser(this, A, dt); this.applyTrack(A, dt); this.applySlip(A); parer(this, A, this.tib.x); this.applyPunch(A, dt); this.applySprings(A, dt); this.raccord.appliquer(A, dt); this.mixPose(o, A, A, 0); }
+    if (this.state === 'garde') { this.stance(A); if (this.tour || (this.p && this.p.T.tour)) this.appuis.p = {}; else this.appuis.poser(this, A, dt); this.applyTrack(A, dt); this.applySlip(A); parer(this, A, this.tib.x); this.applyPunch(A, dt); pendre(this, A); this.applySprings(A, dt); this.raccord.appliquer(A, dt); this.mixPose(o, A, A, 0); }
     else if (this.state === 'chute') {
       if (st < .24) this.mixPose(o, this.prev, this.buckle(A), ss(0, .24, st)); else { const u = clamp((st - .24) / .62, 0, 1), k = Math.pow(u, 2.1); this.mixPose(o, this.buckle(A), this.lying(B), k); o.hips.y = lerp(A.hips.y, B.hips.y, Math.pow(u, 2.6)); if (u >= 1) { if (!this.thud) { this.thud = true; this.onThud && this.onThud(); } const b = st - .86, w = Math.exp(-b * 7) * Math.sin(b * 17); o.hips.y += Math.abs(w) * .05; o.chestQ.multiply(euler(w * .10, 0, 0)); o.headQ.multiply(euler(w * -.35, 0, 0)); for (const s of S2) o.hand[s].y += Math.abs(w) * .10; } }
       this.blinkF = st > .7 ? 1 : .4;
@@ -151,7 +154,7 @@ export class Boxer {
 
   /** Gestes filmés : remplace bras, buste et tête par ceux du joueur. */
   applyTrack(o, dt) {
-    const brut = this.track, propre = this.p && (this.p.T.jambe || this.p.T.tour), oui = brut && brut.ok && !propre; this.tw = damp(this.tw, oui ? 1 : 0, oui ? 9 : propre ? 16 : 4, dt); if (!brut) { this.lis = {}; return; } const T = this.lisser(brut, dt); if (this.tw < .01) return; const w = this.tw, f = this.f;
+    const brut = this.track, propre = this.p && (this.p.T.jambe || this.p.T.tour || this.p.T.saut), oui = brut && brut.ok && !propre; this.tw = damp(this.tw, oui ? 1 : 0, oui ? 9 : propre ? 16 : 4, dt); if (!brut) { this.lis = {}; return; } const T = this.lisser(brut, dt); if (this.tw < .01) return; const w = this.tw, f = this.f;
     o.hips.x = lerp(o.hips.x, T.x * .55, w); o.hips.y -= T.duck * w; const cq = euler(clamp(T.pitch + .06, -.35, .95) + T.duck * .4, clamp(T.yaw, -1.35, 1.35), clamp(T.roll, -.6, .6)); o.chestQ.slerp(cq, w); o.hipsQ.slerp(euler(T.duck * .35, clamp(T.yaw, -1.2, 1.2) * .6 - sgn(this.lead) * .16, 0), w); o.headQ.slerp(euler(clamp(T.hp, -.5, .6), clamp(T.hy, -.9, .9), clamp(T.hr, -.6, .6)), w);
     // la main du joueur, reportée aux longueurs de bras du personnage
     const b = f.b, up = V().copy(b.spine01.rp).sub(b.root.rp).applyQuaternion(new THREE.Quaternion().slerpQuaternions(o.hipsQ, o.chestQ, .6)).add(o.hips);
