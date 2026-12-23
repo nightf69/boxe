@@ -61,6 +61,8 @@ export class Son {
   ok() { return this.c && !this.muet; }
   /** Pied ou bras lancé en arc : souffle plus grave et plus long. */
   fouet(k) { if (this.ok()) this.souffler(this.c.currentTime + .05, .24, 260, 1500, .42 * k, 'bandpass', 1.1, .2); }
+  /** Geyser : l'eau gronde sous le tapis, puis jaillit. d : temps avant le départ. */
+  jet(d) { if (!this.ok()) return; const t = this.c.currentTime; this.souffler(t, d + .06, 90, 240, .30, 'lowpass', 1.2, .2); this.souffler(t + d + .04, .50, 420, 3400, .46, 'bandpass', .8, .4); this.souffler(t + d + .06, .70, 5200, 1500, .16, 'highpass', .6, .4); }
   /** Tibia contre tibia : sec et mat. */
   tibia() { if (!this.ok()) return; const t = this.c.currentTime; this.jouer('garde', .8, .72, .25); this.ton(t, .07, 320, 130, .35, 'triangle', .3); this.souffler(t, .03, 3200, 1200, .3, 'bandpass', 1.4, .3); }
   coup(k, zone) { if (!this.ok()) return; if (zone === 'jambe') { this.jouer('corps', Math.min(1.1, .8 + k * .3), 1.22 + Math.random() * .1, .3); this.souffler(this.c.currentTime, .05, 4200, 1300, .45, 'highpass', .8, .5); return; } const lourd = zone !== 'corps' && k > .8, v = Math.min(1.05, .62 + k * .35); if (k > .9) this.oh(.22 + .2 * Math.min(1.3, k)); if (this.jouer(zone === 'corps' ? 'corps' : lourd ? 'lourd' : 'tete', v, (lourd ? 1 : 1.03) + (Math.random() - .5) * .12, .35)) return; const t = this.c.currentTime; this.ton(t, .16 + k * .08, zone === 'corps' ? 120 : 165, 42, .55 + k * .3, 'sine', .5); this.souffler(t, .07, 2600, 700, .42 + k * .3, 'lowpass', .7, .7); this.souffler(t + .004, .035, 5200, 2600, .20 * k, 'highpass', .7, .4); if (k > .8) this.ton(t + .01, .3, 70, 34, .5, 'sine', .6); }

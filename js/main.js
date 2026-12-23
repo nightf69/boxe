@@ -39,7 +39,7 @@ function tour(dt) {
   if (!enPause) { const g = C.update(dt); P.update(g); R.update(g); A.update(dt); son.ambiance(A.excite); tracer(P, 0, g); tracer(R, 1, g); } K.update(dt);
 }
 /** Laisse une traînée derrière le gant ou le pied pendant l'attaque. */
-function tracer(B, i, dt) { const p = B.p, on = p && p.phase === 1 && p.k > .12 || p && p.phase === 2; A.trainees[i].suivre(on ? (p.type === 'genou' ? null : p.T.jambe ? B.f.world('foot.' + p.side) : B.f.glove(p.side)) : null, dt, A.camera, p && p.T.jambe ? .075 : .055); }
+function tracer(B, i, dt) { const p = B.p, on = p && p.phase === 1 && p.k > .12 || p && p.phase === 2; A.trainees[i].suivre(on ? (p.type === 'genou' ? null : p.T.jambe ? B.f.world('foot.' + p.side) : B.f.glove(p.side)) : null, dt, A.camera, p && p.T.jambe ? .075 : p && p.T.saut ? .085 : .055); if (p && p.T.saut && p.parti && p.phase < 3) A.jet(B.f.world('root'), dt); }
 let dtLisse = 1 / 60, retard = 0;
 /** Les images n'arrivent pas à intervalle parfait : on lisse le pas de temps sans perdre de temps au total. */
 function lisserPas(dt) { dtLisse += (dt - dtLisse) * (Math.abs(dt - dtLisse) > .02 ? .6 : .15); retard += dt - dtLisse; const c = retard * .12; retard -= c; return Math.max(.001, dtLisse + c); }
@@ -70,7 +70,7 @@ function geste(e, d) {
   if (e === 'coup') { if (corps.dataset.ecran === 'calibrage') { ech?.coup(d); C.P.punch(d.side, d.type, ZONES[d.type] || d.zone, { quick: true }); } else if (!enPause) C.frapper(d.side, d.type, d.zone, d.force, true); }
   if (e === 'bras') { const s = corps.dataset.ecran; if (s === 'fin' && C.t > 2.5) rejouer(); else if (s === 'calibrage' && ech?.passable) commencer(); else if (s === 'pause') pause(false); }
 }
-const COUPS = { KeyF: ['L', 0], KeyJ: ['R', 0], KeyD: ['L', 'crochet'], KeyK: ['R', 'crochet'], KeyC: ['L', 'uppercut'], KeyN: ['R', 'uppercut'] };
+const COUPS = { KeyF: ['L', 0], KeyJ: ['R', 0], KeyD: ['L', 'crochet'], KeyK: ['R', 'crochet'], KeyC: ['L', 'uppercut'], KeyN: ['R', 'uppercut'], KeyV: ['L', 'geyser'], KeyB: ['R', 'geyser'] };
 const JAMBES = { KeyR: ['L', 'low'], KeyU: ['R', 'low'], KeyE: ['L', 'middle'], KeyI: ['R', 'middle'], KeyS: ['L', 'genou'], KeyL: ['R', 'genou'], KeyG: ['L', 'retourne'], KeyH: ['R', 'retourne'] };
 addEventListener('keydown', e => {
   if (e.repeat) { if (touches[e.code]) e.preventDefault(); return; } const s = corps.dataset.ecran; if (e.key.toLowerCase() === 'm') { muet(); return; } if (e.code === 'Escape') { if (s === 'jeu' || s === 'repos') pause(true); else if (s === 'pause') pause(false); else if (['regles', 'telephone', 'calibrage'].includes(s)) accueil(); return; }
@@ -93,7 +93,7 @@ function evenement(e, d) {
     case 'presentation': son.musique(1); son.sourd(true); K.aller('presentation', true); ecran('jeu'); dire('Prêt ?', 2.8, `Adversaire ${d.niveau.toLowerCase()}`); $('h-round').textContent = 'Round 1'; $('effort').classList.remove('va'); A.screen(A.nom, ''); break;
     case 'round': son.musique(d.n); son.sourd(false); K.aller('jeu'); ecran('jeu'); $('h-round').textContent = 'Round ' + d.n; A.screen('ROUND ' + d.n, ''); dire(kick() ? 'Combat !' : 'Boxe !', 1.1); break;
     case 'texte': mot.textContent = d.t; mot.className = d.c; relancer(mot); break;
-    case 'annonce': { const m = { low: 'Lève le genou', high: 'Baisse-toi', retourne: 'Baisse-toi' }[d.type]; if (m && C.niveau.combos < 3) { conseil.textContent = m; relancer(conseil); } break; }
+    case 'annonce': { const m = { low: 'Lève le genou', high: 'Baisse-toi', retourne: 'Baisse-toi', geyser: 'Penche-toi sur le côté' }[d.type]; if (m && C.niveau.combos < 3) { conseil.textContent = m; relancer(conseil); } break; }
     case 'chute': son.sourd(true); $('effort').classList.toggle('va', d.joueur && C.j.chutes < 3); $('effort').querySelector('i').style.transform = 'scaleX(0)'; K.aller(d.joueur ? 'joueurSol' : 'profil', !d.joueur); if (!d.joueur) setTimeout(() => { if (C.mode === 'compte') K.aller('sol', true); }, 1500); break;
     case 'compte': dire(String(d.s), .95); A.screen(String(d.s), ''); break;
     case 'effort': $('effort').querySelector('i').style.transform = X(d.n / d.but); son.valider(); break;
