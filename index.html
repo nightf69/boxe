@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#071233">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23071233'/><path d='M8 14c0-5 4-8 9-8s8 3 8 8c0 4-2 7-5 8v4H11v-4c-2-1-3-4-3-8z' fill='%23e0323b'/><path d='M11 24h9v3h-9z' fill='%23f4efe2'/></svg>">
 <link rel="stylesheet" href="style.css">
-<link rel="modulepreload" href="js/main.js">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<link rel="modulepreload" href="js/main.js">
 </head>
 <body data-ecran="chargement">
 <canvas id="scene" aria-label="Le ring en 3D"></canvas>
@@ -23,25 +23,31 @@
 <section id="titre" class="ecran">
   <div class="colonne">
     <h1 class="logo nom-jeu">Kickboxing</h1>
-    <p class="intro" id="t-intro">Poings, pieds, genoux. La caméra lit tes gestes, ton combattant les fait.</p>
-    <fieldset class="choix"><legend>Discipline</legend>
+    <p class="intro seul" id="t-intro">Poings, pieds, genoux. La caméra lit tes gestes, ton combattant les fait.</p>
+    <p class="intro invit" id="t-invite"></p>
+    <fieldset class="choix seul"><legend>Discipline</legend>
       <label><input type="radio" name="sport" value="kick" checked><span>Kickboxing</span></label>
       <label><input type="radio" name="sport" value="boxe"><span>Boxe</span></label>
     </fieldset>
-    <fieldset class="choix" id="niveaux"><legend>Adversaire</legend>
+    <fieldset class="choix seul" id="niveaux"><legend>Adversaire</legend>
       <label><input type="radio" name="niveau" value="facile"><span>Facile</span></label>
       <label><input type="radio" name="niveau" value="normal" checked><span>Normal</span></label>
       <label><input type="radio" name="niveau" value="difficile"><span>Difficile</span></label>
+      <label><input type="radio" name="niveau" value="ami"><span>Un ami</span></label>
     </fieldset>
     <fieldset class="choix" id="gardes"><legend>Ta garde</legend>
       <label><input type="radio" name="garde" value="L" checked><span>Droitier</span></label>
       <label><input type="radio" name="garde" value="R"><span>Gaucher</span></label>
     </fieldset>
+    <label class="champ" id="ton-nom"><span>Ton nom</span><input type="text" id="nom" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Facultatif"></label>
     <div class="boutons">
       <button class="grand" id="b-pc">Jouer avec la caméra du PC</button>
       <button class="grand second" id="b-tel">Jouer avec le téléphone</button>
-      <button class="lien" id="b-clavier">Essayer au clavier</button>
-      <button class="lien" id="b-regles">Comment on joue</button>
+      <div class="boutons rang">
+        <button class="lien" id="b-clavier">Essayer au clavier</button>
+        <button class="lien" id="b-regles">Comment on joue</button>
+        <button class="lien invit" id="t-seul">Jouer seul</button>
+      </div>
     </div>
     <p class="note" id="titre-note">L'image de la caméra reste sur l'appareil qui filme. Rien n'est enregistré.</p>
   </div>
@@ -59,6 +65,8 @@
     <div class="k"><h3>Jambes et poing retourné</h3>
     <p>Le low kick use sa jambe : il boite, prépare ses coups plus lentement et ses coups de pied faiblissent. Quand le sien arrive, lève le genou pour parer du tibia. La garde n'arrête qu'une partie des middle kicks et des genoux. Baisse-toi sous un high kick ou un poing retourné.</p>
     <p>Pour le poing retourné, fais un tour complet sur toi-même. Dégage l'espace autour de toi : ni meuble, ni enfant, ni chien.</p></div>
+    <h3>À deux, en ligne</h3>
+    <p>Choisis « Un ami » : le jeu te donne un lien à envoyer. Un coup évité laisse sans garde celui qui l’a lancé. Un coup de poing au corps passe sous la garde.</p>
     <h3>Au clavier</h3>
     <p class="touches"><kbd>F</kbd> gauche <kbd>J</kbd> droite <kbd>D</kbd> <kbd>K</kbd> crochets <kbd>C</kbd> <kbd>N</kbd> uppercuts <kbd>V</kbd> <kbd>B</kbd> Geyser <kbd>Maj</kbd> au corps <kbd>Espace</kbd> garde <kbd>←</kbd> <kbd>→</kbd> <kbd>↓</kbd> esquives <kbd>Échap</kbd> pause <kbd>M</kbd> son</p>
     <p class="touches k"><kbd>R</kbd> <kbd>U</kbd> low kick <kbd>E</kbd> <kbd>I</kbd> middle, high avec Maj <kbd>S</kbd> <kbd>L</kbd> genou <kbd>G</kbd> <kbd>H</kbd> poing retourné <kbd>↑</kbd> parade du tibia</p>
@@ -78,6 +86,23 @@
   </div>
 </section>
 
+<section id="salon" class="ecran voile">
+  <div class="panneau">
+    <h2 id="s-titre">Invite ton adversaire</h2>
+    <p id="s-texte"></p>
+    <div id="s-invitation">
+      <p class="code">Code <b id="s-code">·····</b></p>
+      <p id="s-lien"></p>
+      <div class="boutons rang"><button class="second" id="s-copier">Copier le lien</button><button class="lien" id="s-partager" hidden>Partager</button></div>
+    </div>
+    <p id="s-etat" class="etat" role="status"></p>
+    <p id="s-delai" class="note"></p>
+    <form id="s-rejoindre"><label class="champ"><span>Tu as reçu un code ?</span><input type="text" id="s-saisie" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="lien">Rejoindre</button></form>
+    <p class="note">Ton adversaire voit les mouvements de ton combattant, jamais ton image.</p>
+    <button class="lien" data-accueil>Accueil</button>
+  </div>
+</section>
+
 <section id="calibrage" class="ecran">
   <div class="cal-cam"><canvas id="cal-vue" width="640" height="480"></canvas><p id="cal-info" class="note"></p></div>
   <div class="cal-texte"><p id="cal-etape" class="etape"></p><h2 id="cal-titre" aria-live="polite">Place-toi devant la caméra</h2><p id="cal-aide"></p><div class="barre"><i id="cal-barre"></i></div><div id="cal-coups" class="pastilles"></div>
@@ -88,7 +113,7 @@
   <header>
     <div class="camp bleu"><b>Toi</b><div class="vie"><s></s><i id="vie-j"></i></div><div class="souffle"><i id="sou-j"></i></div><div class="souffle jambe k"><i id="jam-j"></i></div></div>
     <div class="temps"><span id="h-round">Round 1</span><strong id="h-temps">1:30</strong></div>
-    <div class="camp rouge"><b>Adversaire</b><div class="vie"><s></s><i id="vie-a"></i></div><div class="souffle"><i id="sou-a"></i></div><div class="souffle jambe k"><i id="jam-a"></i></div></div>
+    <div class="camp rouge"><b id="nom-a">Adversaire</b><div class="vie"><s></s><i id="vie-a"></i></div><div class="souffle"><i id="sou-a"></i></div><div class="souffle jambe k"><i id="jam-a"></i></div></div>
   </header>
   <div id="mot"></div>
   <div id="conseil"></div>
@@ -102,7 +127,7 @@
 
 <section id="fin" class="ecran"><div class="colonne"><p id="f-type" class="etape"></p><h2 id="f-titre" class="logo petit"></h2><p id="f-detail"></p><div id="f-stats" class="stats"></div><div class="boutons"><button class="grand" id="b-rejouer">Rejouer</button><button class="lien" data-accueil>Accueil</button></div><p class="note" id="f-geste">Lève les deux bras pour rejouer.</p></div></section>
 
-<section id="pause" class="ecran voile"><div class="panneau"><h2>Pause</h2><div class="boutons"><button class="grand" id="b-reprendre">Reprendre</button><button class="lien" id="b-suivante">Changer de musique</button><button class="lien" id="b-musique">Couper la musique</button><button class="lien" id="b-son">Couper le son</button><button class="lien" data-accueil>Abandonner le combat</button></div><p class="note">Pas de son ? Avec un câble HDMI, le PC peut garder le son pour lui. Dans les réglages de son de l'ordinateur, choisis la télé comme sortie, puis recharge la page.</p></div></section>
+<section id="pause" class="ecran voile"><div class="panneau"><h2 id="p-titre">Pause</h2><div class="boutons"><button class="grand" id="b-reprendre">Reprendre</button><button class="lien" id="b-suivante">Changer de musique</button><button class="lien" id="b-musique">Couper la musique</button><button class="lien" id="b-son">Couper le son</button><button class="lien" data-accueil>Abandonner le combat</button></div><p class="note">Pas de son ? Avec un câble HDMI, le PC peut garder le son pour lui. Dans les réglages de son de l'ordinateur, choisis la télé comme sortie, puis recharge la page.</p></div></section>
 
 <section id="erreur" class="ecran voile"><div class="panneau"><h2 id="e-titre">La caméra ne s'ouvre pas</h2><p id="e-texte"></p><div class="boutons"><button class="grand" id="e-encore">Réessayer</button><button class="lien" data-accueil>Accueil</button></div></div></section>
 

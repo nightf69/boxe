@@ -11,6 +11,18 @@ Un jeu de combat dans le navigateur, en kickboxing ou en boxe. Une caméra te fi
 
 Bouge la souris pour voir le bouton plein écran, à droite, ou appuie sur F11.
 
+## Jouer à deux, en ligne
+
+Chacun joue chez soi, sur son PC, avec sa caméra, son téléphone ou son clavier. Choisis « Un ami » comme adversaire, puis ta façon de jouer. Le jeu affiche un lien et un code de cinq caractères. L'autre personne ouvre le lien, ou choisit elle aussi « Un ami » et tape le code. Celui qui crée le combat choisit la discipline. Le combat part quand les deux ont fini l'échauffement.
+
+Tu te vois en bleu, et l'autre en rouge. Si l'autre est filmé, tu vois ses vrais mouvements de bras, de buste et de tête.
+
+Les deux combattants ont la même vie et la même force. Les coups partent un peu plus lentement qu'en solo : chacun a un élan visible, de 0,16 seconde pour le jab à 0,36 pour le Geyser. L'autre a ainsi une chance de réagir, et le délai du réseau se cache dans cet élan. Un coup appuyé qui touche pendant l'élan de l'autre annule son attaque. Un coup de poing au corps passe sous la garde. Un coup évité laisse sans garde celui qui l'a lancé : 0,6 seconde pour un jab, 1,35 pour un Geyser, 0,95 pour les autres.
+
+Échap met les deux écrans en pause. Si la liaison tombe, le combat s'arrête après douze secondes de silence ; le même lien permet d'en commencer un autre.
+
+Ces durées et la vie (300 points) se règlent en haut de `js/duel.js`. Les essais ont opposé deux robots au clavier, avec un réseau simulé : jusqu'à 170 ms d'aller-retour et 5 % de pertes, les deux écrans donnent le même vainqueur, les mêmes points et les mêmes statistiques. Aucun combat entre deux personnes n'a encore servi de test.
+
 ## Le Geyser
 
 Plie les genoux, puis saute en lançant un uppercut : ton combattant s'accroupit, bondit à près de 40 cm et monte le poing sous le menton dans un jet d'eau. C'est le coup le plus fort du jeu (20 points de dégâts de base, contre 16 pour le high kick) et il décolle l'adversaire du tapis. Il coûte 14 points de souffle, plus du double d'un uppercut, et si l'adversaire l'esquive, il contre aussitôt. Il existe en boxe comme en kickboxing.
@@ -43,6 +55,8 @@ Pour jouer sur tes propres morceaux, remplace `sons/round1.mp3`, `round2.mp3`, `
 
 L'image reste dans l'appareil qui filme. Avec le téléphone, seules les positions de dix-sept points du corps partent vers le PC, en liaison directe. Le service public de PeerJS met les deux appareils en relation au départ. S'il ne répond pas, il reste la caméra du PC.
 
+À deux, les gestes de ton combattant partent vers le PC de ton adversaire, jamais ton image. La liaison est directe, donc chaque PC connaît l'adresse IP de l'autre. Si les deux réseaux refusent la liaison directe, elle passe, chiffrée, par un relais public de PeerJS.
+
 ## Précision de la lecture
 
 Les essais ont été faits avec un boxeur 3D filmé par une caméra virtuelle et lu par MediaPipe, pas avec une personne. Sur 262 coups que le réseau n'avait jamais vus, il en a repéré 250 et bien nommé 241. Avec une caméra deux fois plus lente : 244 et 227. Les coups au corps sont les plus difficiles à distinguer des coups à la tête. Vingt lectures par seconde ou plus donnent un jeu net ; le nombre s'affiche pendant l'échauffement.
@@ -71,7 +85,7 @@ Puis ouvre http://localhost:8000. La caméra du téléphone exige une adresse en
 
 ## Le code
 
-`js/main.js` tient les écrans et la boucle. `scene.js` contient le ring, la lumière et le public ; `fighter.js` et `anim.js`, le boxeur et ses mouvements ; `combat.js`, les règles et l'adversaire. `geyser.js` anime le saut, le Geyser et l'adversaire soulevé. `jambes.js` anime les appuis, les coups de jambe et le poing retourné ; `detect-jambes.js` les lit à la caméra ; `protections.js` pose les protège-tibias ; `outils-anim.js` lisse les mouvements. `pose.js` ouvre la caméra, `detect.js` transforme les points du corps en garde, esquives et coups, avec un petit réseau de neurones (`traits.js`, `reseau.js`, `modeles/coups.json`). `lien.js` relie le téléphone.
+`js/main.js` tient les écrans et la boucle. `scene.js` contient le ring, la lumière et le public ; `fighter.js` et `anim.js`, le boxeur et ses mouvements ; `combat.js`, les règles et l'adversaire. `geyser.js` anime le saut, le Geyser et l'adversaire soulevé. `jambes.js` anime les appuis, les coups de jambe et le poing retourné ; `detect-jambes.js` les lit à la caméra ; `protections.js` pose les protège-tibias ; `outils-anim.js` lisse les mouvements. `pose.js` ouvre la caméra, `detect.js` transforme les points du corps en garde, esquives et coups, avec un petit réseau de neurones (`traits.js`, `reseau.js`, `modeles/coups.json`). `lien.js` relie le téléphone. Pour le combat à deux, `salon.js` invite et attend l'adversaire, `lien-duel.js` relie les deux PC, `duel.js` tient les règles.
 
 `outils/` contient les scripts qui ont fabriqué les boxeurs et entraîné ce réseau. Le jeu n'en a pas besoin.
 

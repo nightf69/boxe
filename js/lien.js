@@ -2,7 +2,7 @@
 import { UTILES } from './detect.js';
 const PRE = 'boxe-direct-', LET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const nouveauCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => LET[b % LET.length]).join('');
-const conf = () => { const q = new URLSearchParams(location.search), o = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } }; if (q.get('relais')) { const [h, p] = q.get('relais').split(':'); Object.assign(o, { host: h, port: +p, path: '/', secure: false, config: { iceServers: [] } }); } return o; };
+export const conf = () => { const q = new URLSearchParams(location.search), o = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } }; if (q.get('relais')) { const [h, p] = q.get('relais').split(':'); Object.assign(o, { host: h, port: +p, path: '/', secure: false, config: { iceServers: [] } }); } return o; };
 const MSG = { 'network': 'Le service de mise en relation ne répond pas.', 'server-error': 'Le service de mise en relation est en panne.', 'socket-error': 'La connexion au service de mise en relation a échoué.', 'socket-closed': 'La connexion au service de mise en relation a été coupée.', 'peer-unavailable': 'Ce code ne correspond à aucun écran ouvert.', 'browser-incompatible': 'Ce navigateur ne permet pas la liaison directe.', 'webrtc': 'La liaison directe a été refusée par le réseau.' };
 export const texteErreur = e => MSG[e?.type] || 'La liaison a échoué.';
 
